@@ -166,6 +166,11 @@
     // 16. custom cash amount
     var good = T.LocalStore(); T.start(good, null); await tick();
     T.setView('sell'); if ($('#clear-order')) $('#clear-order').click();
+    itemBtn('Prawn Rolls').click(); itemBtn('Prawn Rolls').click(); itemBtn('Prawn Rolls').click(); itemBtn('Creamy Teh Ais').click();
+    $('[aria-label="Remove Prawn Rolls"]').click();
+    ok('bin removes the whole line at once and leaves the rest', txt('#cart-total') === 'RM2.30' && !/Prawn Rolls/.test(txt('.lines')), txt('#cart-total'));
+    $('[aria-label="Remove Creamy Teh Ais"]').click();
+    ok('removing the last line empties the order', txt('#cart-total') === 'RM0.00' && $('#save-order').disabled === true, txt('#cart-total'));
     itemBtn('Prawn Rolls').click(); $('[data-pay="cash"]').click();
     type('#tender-custom', '20');
     ok('custom amount RM20 gives change RM7.00', /RM7\.00/.test(txt('#change')) && T.state.tendered === 2000, txt('#change'));

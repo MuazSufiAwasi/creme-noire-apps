@@ -81,7 +81,9 @@ h2 { font-family: var(--display); font-weight: 400; font-size: 30px; letter-spac
   display: flex; align-items: center; justify-content: center; font-weight: 700; }
 .ticket { background: var(--surface); border: 2px solid var(--line); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
 .lines { display: flex; flex-direction: column; gap: 10px; }
-.line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; }
+.line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.line:last-child { border-bottom: 0; padding-bottom: 0; }
+.ctl { display: flex; align-items: center; gap: 10px; justify-content: flex-end; }
 .line .n { font-weight: 700; overflow-wrap: anywhere; }
 .line .s { color: var(--muted); font-size: 14px; }
 .step { display: flex; align-items: center; gap: 6px; }
@@ -154,7 +156,7 @@ tr.voided td:not(:last-child) { opacity: .5; text-decoration: line-through; }
 .banner .btn { margin-left: 12px; border-color: currentColor; color: inherit; }
 .note { background: var(--warn-bg); color: var(--warn-fg); border-radius: 10px; padding: 8px 12px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .note .btn { border-color: currentColor; color: inherit; }
-.xrm { width: 44px; height: 44px; border-radius: 12px; border: 2px solid var(--line); background: var(--bg); font-size: 20px; font-weight: 700; line-height: 1; }
+.xrm { width: 44px; height: 44px; border-radius: 12px; border: 2px solid var(--bad); background: transparent; color: var(--bad); display: flex; align-items: center; justify-content: center; padding: 0; }
 
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); max-width: min(560px, calc(100% - 32px));
   background: var(--primary-bg); color: var(--primary-fg); border-radius: 14px; padding: 12px 16px; display: flex; align-items: center; gap: 14px; font-weight: 700; z-index: 20;
@@ -490,6 +492,7 @@ function addExtra() {
   state.extras.push({ id: 'x' + newId(), name: name, price: amount });
   state.extraForm = { name: '', amount: '' }; state.extraErr = ''; state.extraOpen = false; resetTender(); persistCart(); renderSell(); return true;
 }
+function removeLine(id) { delete state.cart[id]; resetTender(); persistCart(); renderSell(); }
 function removeExtra(id) { state.extras = state.extras.filter(function (x) { return x.id !== id; }); resetTender(); persistCart(); renderSell(); }
 function saveOrder() {
   rollDay();
@@ -604,7 +607,7 @@ function icon(kind) {
   var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('width', '24'); svg.setAttribute('height', '24'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none');
   svg.setAttribute('stroke', 'currentColor'); svg.setAttribute('stroke-width', '2'); svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round'); svg.setAttribute('aria-hidden', 'true');
-  var d = kind === 'cash' ? 'M3 7h18v10H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM6 10v4M18 10v4' : 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18h2M18 18h2v2h-2z';
+  var d = kind === 'trash' ? 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6' : kind === 'cash' ? 'M3 7h18v10H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM6 10v4M18 10v4' :'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18h2M18 18h2v2h-2z';
   var p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d); svg.appendChild(p); return svg;
 }
 function renderSell() {
@@ -637,11 +640,14 @@ function renderSell() {
   if (!lines.length) ticket.appendChild(h('div', { class: 'empty', text: 'Tap an item to start an order.' }));
   else {
     ticket.appendChild(h('div', { class: 'lines' }, lines.map(function (l) {
-      return h('div', { class: 'line' }, h('div', null, h('div', { class: 'n', text: l.name }), h('div', { class: 's num', text: l.extra ? 'Extra charge' : fmt(l.price) + ' each' })),
-        l.extra ? h('button', { class: 'xrm', type: 'button', 'aria-label': 'Remove ' + l.name, text: '×', onclick: function () { removeExtra(l.id); } })
-          : h('div', { class: 'step' }, h('button', { type: 'button', 'aria-label': 'One less ' + l.name, text: '−', onclick: function () { addToCart(l.id, -1); } }),
+      /* row 1: name and line total; row 2: unit price, quantity buttons and the bin that removes the whole line */
+      return h('div', { class: 'line' }, h('div', { class: 'n', text: l.name }),
+        h('div', { class: 'num', style: 'font-weight:700; text-align:right', text: fmt(l.qty * l.price) }),
+        h('div', { class: 's num', text: l.extra ? 'Extra charge' : fmt(l.price) + ' each' }),
+        h('div', { class: 'ctl' },
+          l.extra ? null : h('div', { class: 'step' }, h('button', { type: 'button', 'aria-label': 'One less ' + l.name, text: '−', onclick: function () { addToCart(l.id, -1); } }),
             h('span', { class: 'q num', text: l.qty }), h('button', { type: 'button', 'aria-label': 'One more ' + l.name, text: '+', onclick: function () { addToCart(l.id, 1); } })),
-        h('div', { class: 'num', style: 'font-weight:700; min-width:76px; text-align:right', text: fmt(l.qty * l.price) }));
+          h('button', { class: 'xrm', type: 'button', 'aria-label': 'Remove ' + l.name, title: 'Remove from this order', onclick: function () { if (l.extra) removeExtra(l.id); else removeLine(l.id); } }, icon('trash'))));
     })));
   }
   if (state.extraOpen) {
