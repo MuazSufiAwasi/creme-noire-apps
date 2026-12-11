@@ -3,17 +3,15 @@
 Run:  python build.py
 Edit the page in src/till.html and the starter menu below, then run this again.
 """
-import json, pathlib, shutil, urllib.request
+import json, pathlib, urllib.request
 from PIL import Image, ImageDraw, ImageFont
 
 root = pathlib.Path(__file__).resolve().parent
-lib = root / "vendor" / "xlsx.full.min.js"
+lib = root / "xlsx.full.min.js"  # the Excel library, served beside index.html
 if not lib.exists():
-    lib.parent.mkdir(exist_ok=True)
     urllib.request.urlretrieve("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js", lib)
-shutil.copyfile(lib, root / "xlsx.full.min.js")
 
-VERSION = "5"  # raise this when you publish a change, so iPads pick up the new files
+VERSION = "6"  # raise this when you publish a change, so iPads pick up the new files
 
 
 def item(name, cat, price_sen, sort):

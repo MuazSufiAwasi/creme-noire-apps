@@ -76,7 +76,10 @@
 
     // 6. cancel and restore
     var qrRow = $$('#orders-table tbody tr').filter(function (r) { return /QR/.test(r.textContent); })[0];
-    qrRow.querySelector('button').click(); await tick(); await tick();
+    qrRow.querySelector('button').click(); await tick();
+    ok('cancel asks for a reason first (nothing cancelled yet)', $$('#orders-table [data-reason]').length === 4 && txt('#day-sales') === 'RM57.90', $$('#orders-table [data-reason]').length);
+    $$('#orders-table [data-reason]').filter(function (b) { return b.textContent === 'Refund given'; })[0].click(); await tick(); await tick();
+    ok('cancel reason shown on the row', /Refund given/.test(txt('#orders-table tbody tr.voided') || ''), txt('#orders-table'));
     ok('after cancel: sales RM30.90', txt('#day-sales') === 'RM30.90', txt('#day-sales'));
     ok('after cancel: count 1, qr RM0.00', txt('#day-count') === '1' && txt('#day-qr') === 'RM0.00');
     ok('cancelled row kept and marked', $$('#orders-table tbody tr.voided').length === 1);
@@ -263,6 +266,101 @@
     var ix = T.IdbStore(); await ix.ready; await ix.saveExpense('e1', { date: tk, note: 'Gas', amount: 2500, ts: 1 });
     var ix2 = T.IdbStore(); await ix2.ready;
     ok('IndexedDB store keeps spending across reopen', ((await ix2.listExpenses()).e1 || {}).amount === 2500);
+
+    // 21. spending types, average order, busiest hours, add-on rate, cost warning
+    $('[data-preset="d7"]').click(); await tick();
+    ok('average order RM23.00 (RM46 over 2 orders)', txt('#dash-avg') === 'RM23.00', txt('#dash-avg'));
+    ok('busiest hours listed', $$('#hours-list .meter').length >= 1 && /order/.test(txt('#hours-list')), txt('#hours-list'));
+    ok('add-on rate shown', /Add-ons went with 0 of 2 orders \(0%\)/.test(txt('#addon-rate') || ''), txt('#addon-rate'));
+    ok('no cost warning when every item has a cost', !$('#dash-cost-warning'));
+    ok('first spending entry defaulted to Ingredients', /Ingredients/.test(txt('#exp-table')) && /Ingredients/.test(txt('#type-list')), txt('#type-list'));
+    $('#x-cat').value = 'Equipment (one-off)'; $('#x-cat').dispatchEvent(new Event('change', { bubbles: true }));
+    type('#x-note', 'Fryer'); type('#x-amount', '100'); $('#x-add').click(); await tick(); await tick(); await tick();
+    ok('equipment entry counted in money spent', txt('#dash-spent') === 'RM160.00', txt('#dash-spent'));
+    ok('equipment called out separately', /one-off equipment \(RM100\.00\)/.test(txt('#dash-equip') || '') && /loss of RM14\.00/.test(txt('#dash-equip') || ''), txt('#dash-equip'));
+    ok('spending by type lists both types', $$('#type-list .meter').length === 2, $$('#type-list .meter').length);
+    var b21 = await T.loadExport(), sp21 = XLSX.utils.sheet_to_json(b21.wb.Sheets['Spending']);
+    ok('export spending has Type and the equipment line', sp21.some(function (r) { return r['Type'] === 'Equipment (one-off)' && r['Spent on'] === 'Fryer'; }) && /without one-off equipment/.test(sp21[sp21.length - 1]['Date']), sp21);
+
+    // 22. extra charge, sold out, order for an earlier day
+    T.setView('sell'); if ($('#clear-order')) $('#clear-order').click();
+    $('#extra-open').click(); $('#extra-add').click();
+    ok('extra charge needs a name', /what the charge is for/.test(txt('#extra-err') || ''), txt('#extra-err'));
+    type('#extra-name', 'Delivery'); type('#extra-amount', 'x'); $('#extra-add').click();
+    ok('extra charge needs an amount', /amount in RM/.test(txt('#extra-err') || ''), txt('#extra-err'));
+    type('#extra-amount', '5'); $('#extra-add').click();
+    itemBtn('Tea').click();
+    ok('extra charge added to the order total', txt('#cart-total') === 'RM8.00' && /Delivery/.test(txt('.lines')), txt('#cart-total'));
+    $('#soldout-mode').click(); itemBtn('Roll A').click(); await tick(); $('#soldout-mode').click();
+    ok('item marked sold out', /Sold out/.test(itemBtn('Roll A').textContent), itemBtn('Roll A').textContent);
+    itemBtn('Roll A').click();
+    ok('sold-out item cannot be added', txt('#cart-total') === 'RM8.00', txt('#cart-total'));
+    var yStore = (await ds.listDays())[yk], yBefore = T.summarize(yStore).sales;
+    $('#late-open').click(); $('#order-day').value = yk; $('#order-day').dispatchEvent(new Event('change', { bubbles: true }));
+    ok('earlier-day note shown', !!$('#late-note') && /Saving to/.test(txt('#late-note')), txt('#late-note'));
+    $('[data-pay="qr"]').click(); $('#save-order').click(); await tick(); await tick();
+    var dl = await ds.listDays(), late = Object.keys(dl[yk]).map(function (i) { return dl[yk][i]; }).filter(function (o) { return o.backdated; });
+    ok('order saved under the earlier day', late.length === 1 && late[0].total === 800 && T.dayKey(new Date(late[0].ts)) === yk && T.summarize(dl[yk]).sales === yBefore + 800, late);
+    ok('extra charge stored as its own line in group Other', late[0].items.some(function (l) { return l.name === 'Delivery' && l.price === 500 && l.cat === 'Other'; }), late[0].items);
+    ok('lines store their group', late[0].items.some(function (l) { return l.name === 'Tea' && l.cat === 'Drinks'; }));
+    ok('till stays on the earlier day until told', !!$('#late-note'));
+    $('#late-off').click();
+    ok('back to today clears the note', !$('#late-note'));
+    await ds.saveMenuItem('d1', { cat: 'Moved' });
+    var stt = T.dashStats(await ds.listDays(), {}, (await ds.exportAll()).menu, yk, tk);
+    ok('past sales keep their group after the item moves', stt.parts.some(function (p) { return p.name === 'Drinks' && p.sales === 300; }) && stt.parts.some(function (p) { return p.name === 'Other' && p.sales === 500; }), stt.parts);
+    T.setView('dash'); await tick(); await tick(); await tick();
+    ok('cost warning appears once an uncosted line is sold', /1 item sold had no cost/.test(txt('#dash-cost-warning') || ''), txt('#dash-cost-warning'));
+
+    // 23. cash drawer check
+    T.setView('day'); await tick();
+    ok('cash panel shown', !!$('#cash-panel') && !$('#cash-result'));
+    $('#c-save').click(); await tick();
+    ok('cash count needs the counted amount', /cash you counted/.test(txt('#c-err') || ''), txt('#c-err'));
+    type('#c-float', '50'); type('#c-counted', '80'); $('#c-save').click(); await tick(); await tick();
+    ok('drawer short by RM6.00 (float 50 + cash 36 = 86, counted 80)', txt('#cash-result') === 'Short by RM6.00', txt('#cash-result'));
+    type('#c-counted', '86'); $('#c-save').click(); await tick(); await tick();
+    ok('drawer matches at RM86.00', txt('#cash-result') === 'Drawer matches', txt('#cash-result'));
+    ok('cash count does not change sales or the order count', txt('#day-sales') === 'RM36.00' && txt('#day-count') === '1', [txt('#day-sales'), txt('#day-count')]);
+    type('#c-counted', '90'); $('#c-save').click(); await tick(); await tick();
+    var b23 = await T.loadExport(), d23 = XLSX.utils.sheet_to_json(b23.wb.Sheets['Daily summary']).filter(function (r) { return r['Date'] === tk; })[0];
+    ok('export daily summary carries the cash count', d23 && d23['Cash counted (RM)'] === 90 && d23['Cash difference (RM)'] === 4, d23);
+    var o23 = XLSX.utils.sheet_to_json(b23.wb.Sheets['Orders']);
+    ok('export marks the order entered later', o23.filter(function (r) { return r['Entered later'] === 'Yes'; }).length === 1 && o23.length === 4, o23.length);
+    var bk23 = await ds.exportAll(); try { localStorage.removeItem('cn-till-v1'); } catch (e) {}
+    var r23 = T.LocalStore(), n23 = await r23.importAll(bk23);
+    ok('backup restore keeps the cash count and counts only real orders', n23 === 4 && ((await r23.listDays())[tk]._count || {}).counted === 9000, n23);
+
+    // 24. backup reminder
+    try { localStorage.removeItem('cn-till-backup-at'); } catch (e) {}
+    T.start(r23, null); await tick(); await tick();
+    ok('reminder shown when orders exist and no backup was made', $('#backup-banner').hidden === false && /No backup has been made yet/.test(txt('#backup-banner')), txt('#backup-banner'));
+    localStorage.setItem('cn-till-backup-at', String(Date.now() - 5 * 86400000)); T.renderBackupBanner();
+    ok('reminder says how old the last backup is', /last backup was 5 days ago/.test(txt('#backup-banner')), txt('#backup-banner'));
+    localStorage.setItem('cn-till-backup-at', String(Date.now())); T.renderBackupBanner();
+    ok('no reminder after a recent backup', $('#backup-banner').hidden === true);
+    T.setView('export'); await tick(); await tick();
+    ok('export shows when the last backup was made', /^Last backup: /.test(txt('#backup-last') || ''), txt('#backup-last'));
+    ok('export hint names five sheets', /five sheets/.test(txt('#ex-hint') || ''));
+    try { localStorage.removeItem('cn-till-v1'); localStorage.removeItem('cn-till-backup-at'); } catch (e) {}
+    var e24 = T.LocalStore(); T.start(e24, null); await tick(); await tick();
+    ok('no reminder on a device with no orders', $('#backup-banner').hidden === true);
+
+    // 25. left open past midnight
+    T.setView('day'); T.setToday(yk); T.state.day = yk; T.state.exp.date = yk;
+    ok('date moves on after midnight', T.rollDay() === true && T.state.day === tk && T.state.exp.date === tk, [T.state.day, T.state.exp.date]);
+    ok('nothing changes when the date is already right', T.rollDay() === false);
+    await e24.saveExpense('only', { date: tk, cat: 'Packaging', note: 'Boxes', amount: 1200, ts: 1 });
+    T.state.exFrom = tk; T.state.exTo = tk;
+    var b25 = await T.loadExport();
+    ok('a period with spending but no orders can still be exported', b25.orders === 0 && b25.spendCount === 1, [b25.orders, b25.spendCount]);
+
+    // 26. a failed write to device storage is reported
+    var realSet = Storage.prototype.setItem; Storage.prototype.setItem = function () { throw new Error('full'); };
+    var full = T.LocalStore(), refused = false;
+    try { await full.putOrder(tk, 'z', { id: 'z', ts: 1, items: [], total: 0, cost: 0, pay: 'qr', voided: false }); } catch (e) { refused = true; }
+    Storage.prototype.setItem = realSet;
+    ok('full device storage makes the save fail instead of pretending', refused);
   } catch (e) { fail++; out.push('CRASH ' + (e && e.stack ? e.stack : e)); }
   var pre = document.createElement('pre'); pre.id = 'selftest';
   pre.textContent = 'RESULT pass=' + pass + ' fail=' + fail + '\n' + out.join('\n') + '\nEND';

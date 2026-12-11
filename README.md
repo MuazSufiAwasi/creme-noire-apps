@@ -29,10 +29,13 @@ Always use the same home-screen icon. Safari and the home-screen app keep separa
 ## Screens
 
 - **Sell**: tap items, choose Cash or QR, save. For cash, tap or type the amount received to see the change.
-- **Daily profit**: sales, cost, profit and order count for a day, split by cash and QR. Orders can be cancelled or restored.
-- **Dashboard**: for the last 7 days, 30 days or this month: sales by group (pie chart), sales each day, best sellers, and money spent vs sales with the gain or loss. Log what you spend (ingredients, packaging, gas, rent) at the bottom of this screen.
+  - **Add another charge**: type in a one-off amount such as a delivery fee or an event package.
+  - **Mark sold out**: tap it, then tap the items that have run out. They come back by themselves the next day.
+  - **Enter an order from an earlier day**: for sales written on paper while the iPad was not in use.
+- **Daily profit**: sales, cost, profit and order count for a day, split by cash and QR. Cancelling an order asks for a reason. The **Cash drawer check** compares the cash you count at closing with the float plus the day's cash sales.
+- **Dashboard**: for the last 7 days, 30 days or this month: sales by group (pie chart), sales each day, best sellers, busiest hours, average order, and money spent vs sales with the gain or loss. Log what you spend at the bottom of this screen and give it a type; one-off equipment is also shown separately so it does not hide how day-to-day trading is going.
 - **Menu**: add, edit or hide items. Each has a selling price and a cost to make. Profit is sales minus cost, so set the costs.
-- **Export**: Excel file for any date range (Daily summary, Orders, Items sold, By item), plus backup and restore.
+- **Export**: Excel file for any date range (Daily summary, Orders, Items sold, By item, Spending), plus backup and restore. A reminder appears on every screen when the last backup is more than 3 days old.
 
 ## Change the app
 
@@ -43,4 +46,4 @@ Always use the same home-screen icon. Safari and the home-screen app keep separa
 
 The starter menu loads only the first time the app opens on a device. After that, change prices in the app's Menu screen.
 
-The Excel library in `vendor/` is SheetJS Community Edition 0.18.5 (Apache-2.0).
+The Excel library, `xlsx.full.min.js`, is SheetJS Community Edition 0.18.5 (Apache-2.0).

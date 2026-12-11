@@ -149,6 +149,12 @@ tr.voided td:not(:last-child) { opacity: .5; text-decoration: line-through; }
 .hint { color: var(--muted); font-size: 14px; }
 .stack { display: flex; flex-direction: column; gap: 16px; }
 .rowbtns { display: flex; gap: 8px; flex-wrap: wrap; }
+.item.out { opacity: .55; }
+.item .so { font-weight: 700; letter-spacing: 1px; text-transform: uppercase; font-size: 14px; color: var(--bad); }
+.banner .btn { margin-left: 12px; border-color: currentColor; color: inherit; }
+.note { background: var(--warn-bg); color: var(--warn-fg); border-radius: 10px; padding: 8px 12px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.note .btn { border-color: currentColor; color: inherit; }
+.xrm { width: 44px; height: 44px; border-radius: 12px; border: 2px solid var(--line); background: var(--bg); font-size: 20px; font-weight: 700; line-height: 1; }
 
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); max-width: min(560px, calc(100% - 32px));
   background: var(--primary-bg); color: var(--primary-fg); border-radius: 14px; padding: 12px 16px; display: flex; align-items: center; gap: 14px; font-weight: 700; z-index: 20;
@@ -172,6 +178,7 @@ tr.voided td:not(:last-child) { opacity: .5; text-decoration: line-through; }
   </div></header>
   <main id="main">
     <div class="banner" id="local-banner" hidden>Not connected to the shared record. Orders are being saved on this device only. Download a backup from Export.</div>
+    <div class="banner" id="backup-banner" hidden></div>
     <section id="view-sell" aria-labelledby="tab-sell"></section>
     <section id="view-day" aria-labelledby="tab-day" hidden></section>
     <section id="view-dash" aria-labelledby="tab-dash" hidden></section>
@@ -236,20 +243,21 @@ function LocalStore() {
   var KEY = 'cn-till-v1', mem = { menu: {}, days: {} }, subs = [];
   try { var raw = localStorage.getItem(KEY); if (raw) mem = JSON.parse(raw); } catch (e) {}
   if (!mem.menu) mem.menu = {}; if (!mem.days) mem.days = {}; if (!mem.expenses) mem.expenses = {};
-  function commit() { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) {} subs.slice().forEach(function (f) { f(); }); }
+  /* A failed write (storage full or blocked) is reported, so the screen never says "saved" for something that was not kept. */
+  function commit() { var kept = true; try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) { kept = false; } subs.slice().forEach(function (f) { f(); }); return kept ? Promise.resolve() : Promise.reject({ code: 'storage_full' }); }
   function sub(f) { subs.push(f); f(); return function () { subs = subs.filter(function (x) { return x !== f; }); }; }
   return {
     kind: 'local',
     subscribeMenu: function (cb) { return sub(function () { cb(clone(mem.menu)); }); },
     subscribeDay: function (k, cb) { return sub(function () { cb(clone(mem.days[k] || {})); }); },
-    saveMenuItem: function (id, item) { mem.menu[id] = Object.assign({}, mem.menu[id], item); commit(); return Promise.resolve(); },
-    putOrder: function (k, id, order) { if (!mem.days[k]) mem.days[k] = {}; mem.days[k][id] = clone(order); commit(); return Promise.resolve(); },
-    patchOrder: function (k, id, patch) { if (!mem.days[k] || !mem.days[k][id]) return Promise.reject({ code: 'invalid_argument' }); Object.assign(mem.days[k][id], patch); commit(); return Promise.resolve(); },
+    saveMenuItem: function (id, item) { mem.menu[id] = Object.assign({}, mem.menu[id], item); return commit(); },
+    putOrder: function (k, id, order) { if (!mem.days[k]) mem.days[k] = {}; mem.days[k][id] = clone(order); return commit(); },
+    patchOrder: function (k, id, patch) { if (!mem.days[k] || !mem.days[k][id]) return Promise.reject({ code: 'invalid_argument' }); Object.assign(mem.days[k][id], patch); return commit(); },
     listDays: function () { return Promise.resolve(clone(mem.days)); },
     listExpenses: function () { return Promise.resolve(clone(mem.expenses)); },
-    saveExpense: function (id, e) { mem.expenses[id] = Object.assign({}, mem.expenses[id], e); commit(); return Promise.resolve(); },
+    saveExpense: function (id, e) { mem.expenses[id] = Object.assign({}, mem.expenses[id], e); return commit(); },
     exportAll: function () { return Promise.resolve(clone(mem)); },
-    importAll: function (data) { var n = mergeBackup(mem, data); commit(); return Promise.resolve(n); }
+    importAll: function (data) { var n = mergeBackup(mem, data); return commit().then(function () { return n; }); }
   };
 }
 /* Merge a backup into {menu, days}: backup wins per menu item and per order. Returns the number of orders read. */
@@ -262,7 +270,11 @@ function mergeBackup(mem, data) {
   Object.keys(data.days).forEach(function (k) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !data.days[k] || typeof data.days[k] !== 'object') return;
     if (!mem.days[k]) mem.days[k] = {};
-    Object.keys(data.days[k]).forEach(function (id) { var o = data.days[k][id]; if (o && typeof o.ts === 'number' && Array.isArray(o.items)) { mem.days[k][id] = o; n++; } });
+    Object.keys(data.days[k]).forEach(function (id) {
+      var o = data.days[k][id];
+      if (o && o.kind === 'count' && typeof o.counted === 'number') mem.days[k][id] = o; /* the day's cash drawer count */
+      else if (o && typeof o.ts === 'number' && Array.isArray(o.items)) { mem.days[k][id] = o; n++; }
+    });
   });
   return n;
 }
@@ -334,13 +346,29 @@ function DbStore(db) {
 }
 
 /* ---------- state ---------- */
-var today = dayKey(new Date());
+var today = dayKey(new Date()); /* the day the till believes it is; rollDay() moves it on after midnight */
+var EXP_CATS = ['Ingredients', 'Packaging', 'Gas & utilities', 'Rent & fees', 'Equipment (one-off)', 'Other'], EQUIP = 'Equipment (one-off)';
+var VOID_REASONS = ['Keyed in by mistake', 'Customer changed mind', 'Refund given', 'Other'];
+var BACKUP_KEY = 'cn-till-backup-at', BACKUP_DAYS = 3;
 var state = { view: 'sell', menu: {}, menuLoaded: false, cat: 'All', cart: {}, pay: null, tendered: null, tenderText: '', tenderBad: false, orderId: newId(), saving: false,
-  day: today, dayOrders: {}, dayLoaded: false, editing: null, formErr: '', exFrom: today, exTo: today, exInfo: null, exBusy: false, exErr: '',
-  dashPreset: 'd7', dash: null, dashErr: '', exp: { date: today, note: '', amount: '' }, expErr: '' };
+  extras: [], extraOpen: false, extraForm: { name: '', amount: '' }, extraErr: '', soldMode: false, orderDay: null, backOpen: false, anyOrders: false,
+  day: today, dayOrders: {}, dayLoaded: false, voidAsk: null, cf: { day: null, float: '', counted: '' }, cfErr: '',
+  editing: null, formErr: '', exFrom: today, exTo: today, exInfo: null, exBusy: false, exErr: '',
+  dashPreset: 'd7', dash: null, dashErr: '', exp: { date: today, cat: EXP_CATS[0], note: '', amount: '' }, expErr: '' };
 var store = null, downloads = null, unsubDay = null;
-try { var saved = JSON.parse(localStorage.getItem('cn-till-cart') || 'null'); if (saved && saved.cart) { state.cart = saved.cart; } } catch (e) {}
-function persistCart() { try { localStorage.setItem('cn-till-cart', JSON.stringify({ cart: state.cart })); } catch (e) {} }
+try { var saved = JSON.parse(localStorage.getItem('cn-till-cart') || 'null'); if (saved && saved.cart) { state.cart = saved.cart; if (Array.isArray(saved.extras)) state.extras = saved.extras; } } catch (e) {}
+function persistCart() { try { localStorage.setItem('cn-till-cart', JSON.stringify({ cart: state.cart, extras: state.extras })); } catch (e) {} }
+function lastBackup() { try { var v = Number(localStorage.getItem(BACKUP_KEY)); return v > 0 ? v : null; } catch (e) { return null; } }
+/* Keep the till on the right date when it is left open past midnight. */
+function rollDay() {
+  var t = dayKey(new Date()); if (t === today) return false;
+  var old = today; today = t;
+  if (state.day === old) { state.day = t; watchDay(); }
+  if (state.exp.date === old) state.exp.date = t;
+  if (state.exFrom === old && state.exTo === old) { state.exFrom = t; state.exTo = t; state.exInfo = null; }
+  if (state.orderDay && state.orderDay >= t) state.orderDay = null;
+  render(); return true;
+}
 
 /* ---------- pure logic ---------- */
 function activeItems(menu) {
@@ -354,13 +382,20 @@ function allItems(menu) {
 }
 function cartLines(menu, cart) {
   var out = [];
-  activeItems(menu).forEach(function (it) { var q = cart[it.id] | 0; if (q > 0) out.push({ id: it.id, name: it.name, qty: q, price: it.price | 0, cost: (it.cost == null ? null : it.cost | 0) }); });
+  activeItems(menu).forEach(function (it) { var q = cart[it.id] | 0; if (q > 0) out.push({ id: it.id, name: it.name, qty: q, price: it.price | 0, cost: (it.cost == null ? null : it.cost | 0), cat: it.cat || 'Other' }); });
+  return out;
+}
+/* Menu items in the order plus any typed-in charges (delivery, event package). */
+function allLines() {
+  var out = cartLines(state.menu, state.cart);
+  state.extras.forEach(function (x) { out.push({ id: x.id, name: x.name, qty: 1, price: x.price | 0, cost: null, cat: 'Other', extra: true }); });
   return out;
 }
 function buildOrder(id, lines, pay, tendered, ts) {
   var total = 0, cost = 0, missing = false;
   lines.forEach(function (l) { total += l.qty * l.price; if (l.cost == null) missing = true; else cost += l.qty * l.cost; });
-  return { id: id, ts: ts, items: lines.map(function (l) { return { id: l.id, name: l.name, qty: l.qty, price: l.price, cost: l.cost }; }),
+  /* the group is stored on the line so later menu changes do not regroup past sales */
+  return { id: id, ts: ts, items: lines.map(function (l) { return { id: l.id, name: l.name, qty: l.qty, price: l.price, cost: l.cost, cat: l.cat || null }; }),
     total: total, cost: cost, costMissing: missing, pay: pay, tendered: (pay === 'cash' && tendered != null) ? tendered : null, voided: false };
 }
 function orderList(orders) { return Object.keys(orders).map(function (id) { return Object.assign({ id: id }, orders[id]); }).filter(function (o) { return o.ts && o.items; }).sort(function (a, b) { return b.ts - a.ts; }); }
@@ -383,9 +418,9 @@ function summarize(orders) {
 function rm(sen) { return Math.round(sen) / 100; }
 function buildWorkbook(days, from, to, expenses) {
   var keys = Object.keys(days).filter(function (k) { return k >= from && k <= to; }).sort();
-  var orders = [['Date', 'Time', 'Order ID', 'Items', 'Quantity', 'Payment', 'Sales (RM)', 'Cost (RM)', 'Profit (RM)', 'Cash received (RM)', 'Change (RM)', 'Status']];
+  var orders = [['Date', 'Time', 'Order ID', 'Items', 'Quantity', 'Payment', 'Sales (RM)', 'Cost (RM)', 'Profit (RM)', 'Cash received (RM)', 'Change (RM)', 'Status', 'Cancel reason', 'Entered later']];
   var lines = [['Date', 'Time', 'Order ID', 'Item', 'Qty', 'Unit price (RM)', 'Unit cost (RM)', 'Line sales (RM)', 'Line cost (RM)', 'Line profit (RM)', 'Payment', 'Status']];
-  var daily = [['Date', 'Orders', 'Sales (RM)', 'Cost (RM)', 'Profit (RM)', 'Cash (RM)', 'QR (RM)', 'Voided orders']];
+  var daily = [['Date', 'Orders', 'Sales (RM)', 'Cost (RM)', 'Profit (RM)', 'Cash (RM)', 'QR (RM)', 'Voided orders', 'Cash counted (RM)', 'Cash difference (RM)']];
   var all = {}, nOrders = 0;
   keys.forEach(function (k) {
     var list = orderList(days[k]).reverse();
@@ -395,15 +430,15 @@ function buildWorkbook(days, from, to, expenses) {
       o.items.forEach(function (l) { qty += l.qty; names.push(l.qty + ' x ' + l.name); });
       var status = o.voided ? 'Voided' : 'Paid';
       orders.push([k, timeOf(o.ts), o.id, names.join(', '), qty, PAY[o.pay] || 'Cash', rm(o.total), rm(o.cost), rm(o.total - o.cost),
-        o.tendered == null ? '' : rm(o.tendered), o.tendered == null ? '' : rm(o.tendered - o.total), status]);
+        o.tendered == null ? '' : rm(o.tendered), o.tendered == null ? '' : rm(o.tendered - o.total), status, o.voided ? (o.voidReason || '') : '', o.backdated ? 'Yes' : '']);
       o.items.forEach(function (l) {
         var c = l.cost == null ? 0 : l.cost;
         lines.push([k, timeOf(o.ts), o.id, l.name, l.qty, rm(l.price), l.cost == null ? '' : rm(l.cost), rm(l.qty * l.price), rm(l.qty * c), rm(l.qty * (l.price - c)), PAY[o.pay] || 'Cash', status]);
       });
       all[k + '/' + o.id] = o; nOrders++;
     });
-    var s = summarize(days[k]);
-    daily.push([k, s.count, rm(s.sales), rm(s.cost), rm(s.profit), rm(s.cash), rm(s.qr), s.voided]);
+    var s = summarize(days[k]), c = days[k]._count, counted = c && typeof c.counted === 'number';
+    daily.push([k, s.count, rm(s.sales), rm(s.cost), rm(s.profit), rm(s.cash), rm(s.qr), s.voided, counted ? rm(c.counted) : '', counted ? rm(c.counted - (c.float | 0) - s.cash) : '']);
   });
   var tot = summarize(all);
   daily.push(['Total', tot.count, rm(tot.sales), rm(tot.cost), rm(tot.profit), rm(tot.cash), rm(tot.qr), tot.voided]);
@@ -411,15 +446,16 @@ function buildWorkbook(days, from, to, expenses) {
   tot.items.forEach(function (b) { byItem.push([b.name, b.qty, rm(b.sales), rm(b.cost), rm(b.sales - b.cost), b.missing ? 'No' : 'Yes']); });
   var wb = XLSX.utils.book_new();
   function add(name, rows, widths) { var ws = XLSX.utils.aoa_to_sheet(rows); ws['!cols'] = widths.map(function (w) { return { wch: w }; }); XLSX.utils.book_append_sheet(wb, ws, name); }
-  add('Daily summary', daily, [12, 8, 12, 12, 12, 12, 12, 14]);
-  add('Orders', orders, [12, 10, 16, 44, 9, 9, 11, 11, 11, 16, 11, 8]);
+  add('Daily summary', daily, [12, 8, 12, 12, 12, 12, 12, 14, 18, 20]);
+  add('Orders', orders, [12, 10, 16, 44, 9, 9, 11, 11, 11, 16, 11, 8, 24, 12]);
   add('Items sold', lines, [12, 10, 16, 30, 6, 14, 14, 14, 14, 14, 9, 8]);
   add('By item', byItem, [30, 9, 12, 12, 12, 9]);
-  var spend = [['Date', 'Spent on', 'Amount (RM)']], spent = 0;
-  expenseList(expenses || {}, from, to).reverse().forEach(function (e) { spend.push([e.date, e.note || '', rm(e.amount)]); spent += e.amount; });
-  spend.push(['Total spent', '', rm(spent)]); spend.push(['Sales', '', rm(tot.sales)]); spend.push([tot.sales - spent < 0 ? 'Loss' : 'Gain', '', rm(Math.abs(tot.sales - spent))]);
-  add('Spending', spend, [14, 40, 14]);
-  return { wb: wb, orders: nOrders, summary: tot, spent: spent };
+  var spend = [['Date', 'Type', 'Spent on', 'Amount (RM)']], spent = 0, equip = 0, nSpend = 0;
+  expenseList(expenses || {}, from, to).reverse().forEach(function (e) { spend.push([e.date, e.cat || 'Other', e.note || '', rm(e.amount)]); spent += e.amount; nSpend++; if (e.cat === EQUIP) equip += e.amount; });
+  spend.push(['Total spent', '', '', rm(spent)]); spend.push(['Sales', '', '', rm(tot.sales)]); spend.push([tot.sales - spent < 0 ? 'Loss' : 'Gain', '', '', rm(Math.abs(tot.sales - spent))]);
+  if (equip > 0) { var run = tot.sales - (spent - equip); spend.push([(run < 0 ? 'Loss' : 'Gain') + ' without one-off equipment', '', '', rm(Math.abs(run))]); }
+  add('Spending', spend, [34, 20, 40, 14]);
+  return { wb: wb, orders: nOrders, spendCount: nSpend, summary: tot, spent: spent };
 }
 
 /* ---------- toast ---------- */
@@ -445,15 +481,28 @@ function addToCart(id, n) {
   if (q <= 0) delete state.cart[id]; else state.cart[id] = Math.min(q, 999);
   state.tendered = null; state.tenderText = ''; state.tenderBad = false; persistCart(); renderSell();
 }
-function clearCart() { state.cart = {}; state.pay = null; state.tendered = null; state.tenderText = ''; state.tenderBad = false; state.orderId = newId(); persistCart(); }
+function resetTender() { state.tendered = null; state.tenderText = ''; state.tenderBad = false; }
+function clearCart() { state.cart = {}; state.extras = []; state.extraOpen = false; state.extraForm = { name: '', amount: '' }; state.extraErr = ''; state.pay = null; resetTender(); state.orderId = newId(); persistCart(); }
+function addExtra() {
+  var f = state.extraForm, name = String(f.name || '').trim().slice(0, 60), amount = toSen(f.amount);
+  if (!name) { state.extraErr = 'Say what the charge is for, for example Delivery or Event package A.'; renderSell(); return false; }
+  if (amount == null || isNaN(amount) || amount <= 0) { state.extraErr = 'Enter the amount in RM, for example 5 or 300.'; renderSell(); return false; }
+  state.extras.push({ id: 'x' + newId(), name: name, price: amount });
+  state.extraForm = { name: '', amount: '' }; state.extraErr = ''; state.extraOpen = false; resetTender(); persistCart(); renderSell(); return true;
+}
+function removeExtra(id) { state.extras = state.extras.filter(function (x) { return x.id !== id; }); resetTender(); persistCart(); renderSell(); }
 function saveOrder() {
-  var lines = cartLines(state.menu, state.cart);
+  rollDay();
+  var lines = allLines();
   if (state.saving || !lines.length || !state.pay || !store || (state.pay === 'cash' && state.tenderBad)) return Promise.resolve(false);
-  var now = new Date(), key = dayKey(now), order = buildOrder(state.orderId, lines, state.pay, state.tendered, now.getTime());
+  var now = new Date(), key = dayKey(now), ts = now.getTime(), late = !!(state.orderDay && state.orderDay < key);
+  if (late) { var d = parseDay(state.orderDay); d.setHours(now.getHours(), now.getMinutes(), now.getSeconds()); key = state.orderDay; ts = d.getTime(); }
+  var order = buildOrder(state.orderId, lines, state.pay, state.tendered, ts);
+  if (late) order.backdated = true; /* entered after the day it belongs to */
   state.saving = true; renderSell();
   return store.putOrder(key, order.id, order).then(function () {
-    state.saving = false; clearCart(); renderSell();
-    toast('Order saved · ' + fmt(order.total) + ' · ' + PAY[order.pay], { action: 'Undo', fn: function () { setVoid(key, order.id, true); } });
+    state.saving = false; state.anyOrders = true; clearCart(); renderSell(); renderBackupBanner();
+    toast('Order saved' + (late ? ' to ' + longDay(key) : '') + ' · ' + fmt(order.total) + ' · ' + PAY[order.pay], { action: 'Undo', fn: function () { setVoid(key, order.id, true, 'Undone at the till'); } });
     return true;
   }, function () {
     state.saving = false; renderSell();
@@ -461,14 +510,22 @@ function saveOrder() {
     return false;
   });
 }
-function setVoid(key, id, v) {
+function setVoid(key, id, v, reason) {
   if (!store) return Promise.resolve(false);
-  return store.patchOrder(key, id, { voided: v }).then(function () { toast(v ? 'Order cancelled. It no longer counts in the totals.' : 'Order restored.'); return true; },
+  return store.patchOrder(key, id, { voided: v, voidReason: v ? String(reason || '') : '' }).then(function () { toast(v ? 'Order cancelled. It no longer counts in the totals.' : 'Order restored.'); return true; },
     function () { toast('Change not saved. Check the internet connection and try again.', { error: true }); return false; });
+}
+function saveCount() {
+  var k = state.day, f = state.cf, fl = toSen(f.float), counted = toSen(f.counted);
+  if (isNaN(fl)) { state.cfErr = 'Enter the float in RM, for example 50, or leave it empty.'; renderDay(); return Promise.resolve(false); }
+  if (counted == null || isNaN(counted)) { state.cfErr = 'Enter the cash you counted in RM, for example 182.50.'; renderDay(); return Promise.resolve(false); }
+  state.cfErr = '';
+  return store.putOrder(k, '_count', { kind: 'count', ts: Date.now(), float: fl || 0, counted: counted }).then(function () { toast('Cash count saved.'); if (state.view === 'day') renderDay(); return true; },
+    function () { state.cfErr = 'Not saved. Check the internet connection and tap Save count again.'; renderDay(); return false; });
 }
 function watchDay() {
   if (unsubDay) { unsubDay(); unsubDay = null; }
-  state.dayLoaded = false; state.dayOrders = {};
+  state.dayLoaded = false; state.dayOrders = {}; state.voidAsk = null;
   if (!store) return;
   var k = state.day;
   unsubDay = store.subscribeDay(k, function (orders) { if (k !== state.day) return; state.dayOrders = orders; state.dayLoaded = true; if (state.view === 'day') renderDay(); }, onDbError);
@@ -500,7 +557,7 @@ function loadExport() {
 function exportExcel() {
   return loadExport().then(function (built) {
     if (!built) return false;
-    if (!built.orders) { toast('No orders in those dates, so there is nothing to export.'); return false; }
+    if (!built.orders && !built.spendCount) { toast('No orders or spending in those dates, so there is nothing to export.'); return false; }
     var bytes = XLSX.write(built.wb, { bookType: 'xlsx', type: 'array' });
     var blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     var filename = 'creme-noire-sales_' + state.exFrom + (state.exTo !== state.exFrom ? '_to_' + state.exTo : '') + '.xlsx';
@@ -518,8 +575,20 @@ function saveFile(filename, blob) {
 function downloadBackup() {
   return store.exportAll().then(function (data) {
     var body = JSON.stringify({ app: 'creme-noire-till', version: 1, savedAt: new Date().toISOString(), menu: data.menu, days: data.days, expenses: data.expenses || {} });
-    return saveFile('creme-noire-backup_' + dayKey(new Date()) + '.json', new Blob([body], { type: 'application/json' }));
+    return saveFile('creme-noire-backup_' + dayKey(new Date()) + '.json', new Blob([body], { type: 'application/json' })).then(function (done) {
+      if (done) { try { localStorage.setItem(BACKUP_KEY, String(Date.now())); } catch (e) {} renderBackupBanner(); if (state.view === 'export') renderExport(); }
+      return done;
+    });
   }, function () { toast('Backup could not be read from this device.', { error: true }); return false; });
+}
+/* Reminder shown on every screen when this device holds orders and no backup was made in the last few days. */
+function renderBackupBanner() {
+  var el = $('#backup-banner'); if (!el) return;
+  var lb = lastBackup(), need = !!(store && store.exportAll && state.anyOrders && (!lb || Date.now() - lb > BACKUP_DAYS * 86400000));
+  el.hidden = !need; el.textContent = '';
+  if (!need) return;
+  el.appendChild(h('span', { text: (lb ? 'Your last backup was ' + Math.floor((Date.now() - lb) / 86400000) + ' days ago.' : 'No backup has been made yet.') + ' Orders are stored on this device only.' }));
+  el.appendChild(h('button', { class: 'btn small', type: 'button', id: 'backup-now', text: 'Back up now', onclick: downloadBackup }));
 }
 function restoreBackup(text) {
   var data;
@@ -547,25 +616,42 @@ function renderSell() {
   if (!state.menuLoaded) left.appendChild(h('div', { class: 'empty', text: 'Loading the menu…' }));
   else if (!items.length) left.appendChild(h('div', { class: 'empty' }, 'No items on the menu yet. ', h('button', { class: 'rowlink', type: 'button', text: 'Add your first item', onclick: function () { setView('menu'); } })));
   else {
-    left.appendChild(h('div', { class: 'chips' }, cats.map(function (c) { return h('button', { class: 'chip', type: 'button', 'aria-pressed': c === state.cat ? 'true' : 'false', text: c, onclick: function () { state.cat = c; renderSell(); } }); })));
+    left.appendChild(h('div', { class: 'chips' }, cats.map(function (c) { return h('button', { class: 'chip', type: 'button', 'aria-pressed': c === state.cat ? 'true' : 'false', text: c, onclick: function () { state.cat = c; renderSell(); } }); }),
+      h('button', { class: 'chip', type: 'button', id: 'soldout-mode', 'aria-pressed': state.soldMode ? 'true' : 'false', text: state.soldMode ? 'Done marking' : 'Mark sold out', onclick: function () { state.soldMode = !state.soldMode; renderSell(); } })));
+    if (state.soldMode) left.appendChild(h('div', { class: 'note', style: 'margin-bottom:12px', text: 'Tap an item to mark it sold out for today. Tap it again to put it back. It returns by itself tomorrow.' }));
     left.appendChild(h('div', { class: 'grid' }, items.filter(function (it) { return state.cat === 'All' || (it.cat || 'Other') === state.cat; }).map(function (it) {
-      var q = state.cart[it.id] | 0;
-      return h('button', { class: 'item' + (q ? ' in' : ''), type: 'button', 'data-item': it.id, 'aria-label': it.name + ', ' + fmt(it.price) + (q ? ', ' + q + ' in order' : ''), onclick: function () { addToCart(it.id, 1); } },
-        h('span', { class: 'n', text: it.name }), h('span', { class: 'p num', text: fmt(it.price) }), q ? h('span', { class: 'badge num', text: q }) : null);
+      var q = state.cart[it.id] | 0, out = it.soldOut === today;
+      return h('button', { class: 'item' + (q ? ' in' : '') + (out ? ' out' : ''), type: 'button', 'data-item': it.id, 'aria-label': it.name + ', ' + (out ? 'sold out' : fmt(it.price)) + (q ? ', ' + q + ' in order' : ''), onclick: function () {
+        if (state.soldMode) { store.saveMenuItem(it.id, { soldOut: out ? null : today }).then(null, function () { toast('Change not saved. Try again.', { error: true }); }); return; }
+        if (out) { toast(it.name + ' is marked sold out today. Use Mark sold out to put it back.'); return; }
+        addToCart(it.id, 1);
+      } },
+        h('span', { class: 'n', text: it.name }), out ? h('span', { class: 'so', text: 'Sold out' }) : h('span', { class: 'p num', text: fmt(it.price) }), q ? h('span', { class: 'badge num', text: q }) : null);
     })));
   }
-  var lines = cartLines(state.menu, state.cart), total = 0;
+  var lines = allLines(), total = 0;
   lines.forEach(function (l) { total += l.qty * l.price; });
   var ticket = h('div', { class: 'ticket' }, h('h2', { text: 'Current order' }));
+  if (state.orderDay) ticket.appendChild(h('div', { class: 'note', id: 'late-note' }, h('span', { text: 'Saving to ' + longDay(state.orderDay) }),
+    h('button', { class: 'btn small', type: 'button', id: 'late-off', text: 'Back to today', onclick: function () { state.orderDay = null; state.backOpen = false; renderSell(); } })));
   if (!lines.length) ticket.appendChild(h('div', { class: 'empty', text: 'Tap an item to start an order.' }));
   else {
     ticket.appendChild(h('div', { class: 'lines' }, lines.map(function (l) {
-      return h('div', { class: 'line' }, h('div', null, h('div', { class: 'n', text: l.name }), h('div', { class: 's num', text: fmt(l.price) + ' each' })),
-        h('div', { class: 'step' }, h('button', { type: 'button', 'aria-label': 'One less ' + l.name, text: '−', onclick: function () { addToCart(l.id, -1); } }),
-          h('span', { class: 'q num', text: l.qty }), h('button', { type: 'button', 'aria-label': 'One more ' + l.name, text: '+', onclick: function () { addToCart(l.id, 1); } })),
+      return h('div', { class: 'line' }, h('div', null, h('div', { class: 'n', text: l.name }), h('div', { class: 's num', text: l.extra ? 'Extra charge' : fmt(l.price) + ' each' })),
+        l.extra ? h('button', { class: 'xrm', type: 'button', 'aria-label': 'Remove ' + l.name, text: '×', onclick: function () { removeExtra(l.id); } })
+          : h('div', { class: 'step' }, h('button', { type: 'button', 'aria-label': 'One less ' + l.name, text: '−', onclick: function () { addToCart(l.id, -1); } }),
+            h('span', { class: 'q num', text: l.qty }), h('button', { type: 'button', 'aria-label': 'One more ' + l.name, text: '+', onclick: function () { addToCart(l.id, 1); } })),
         h('div', { class: 'num', style: 'font-weight:700; min-width:76px; text-align:right', text: fmt(l.qty * l.price) }));
     })));
   }
+  if (state.extraOpen) {
+    var xf = state.extraForm;
+    ticket.appendChild(h('form', { class: 'form', id: 'extra-form', onsubmit: function (e) { e.preventDefault(); addExtra(); } },
+      h('div', { class: 'field' }, h('label', { class: 'label', for: 'extra-name', text: 'Charge for' }), h('input', { id: 'extra-name', type: 'text', maxlength: '60', autocomplete: 'off', placeholder: 'Delivery, event package…', value: xf.name, oninput: function (e) { xf.name = e.target.value; } })),
+      h('div', { class: 'field' }, h('label', { class: 'label', for: 'extra-amount', text: 'Amount (RM)' }), h('input', { id: 'extra-amount', type: 'text', inputmode: 'decimal', autocomplete: 'off', value: xf.amount, oninput: function (e) { xf.amount = e.target.value; } })),
+      h('div', { class: 'rowbtns' }, h('button', { class: 'btn primary small', type: 'submit', id: 'extra-add', text: 'Add charge' }), h('button', { class: 'btn small', type: 'button', text: 'Close', onclick: function () { state.extraOpen = false; state.extraErr = ''; renderSell(); } }))));
+    if (state.extraErr) ticket.appendChild(h('div', { class: 'err', id: 'extra-err', role: 'alert', text: state.extraErr }));
+  } else ticket.appendChild(h('button', { class: 'rowlink', type: 'button', id: 'extra-open', text: 'Add another charge (delivery, event package)', onclick: function () { state.extraOpen = true; renderSell(); var n = $('#extra-name'); if (n) n.focus(); } }));
   ticket.appendChild(h('div', { class: 'total' }, h('span', { class: 'label', text: 'Total' }), h('span', { class: 'v num', id: 'cart-total', text: fmt(total) })));
   ticket.appendChild(h('div', null, h('div', { class: 'label', style: 'margin-bottom:8px', text: 'Paid by' }), h('div', { class: 'seg' }, ['cash', 'qr'].map(function (p) {
     return h('button', { type: 'button', 'data-pay': p, 'aria-pressed': state.pay === p ? 'true' : 'false', onclick: function () { state.pay = p; if (p !== 'cash') { state.tendered = null; state.tenderText = ''; state.tenderBad = false; } renderSell(); } }, icon(p), PAY[p]);
@@ -595,6 +681,10 @@ function renderSell() {
   ticket.appendChild(h('button', { class: 'btn primary big', type: 'button', id: 'save-order', disabled: !lines.length || !state.pay || state.saving || !store || (state.pay === 'cash' && state.tenderBad), text: state.saving ? 'Saving…' : 'Save order', onclick: saveOrder }));
   if (hint) ticket.appendChild(h('div', { class: 'hint', text: hint }));
   if (lines.length) ticket.appendChild(h('button', { class: 'rowlink', type: 'button', id: 'clear-order', text: 'Clear this order', onclick: function () { clearCart(); renderSell(); } }));
+  if (state.backOpen) ticket.appendChild(h('div', { class: 'field' }, h('label', { class: 'label', for: 'order-day', text: 'Day the order was sold' }),
+    h('input', { id: 'order-day', type: 'date', max: addDays(today, -1), value: state.orderDay || '', onchange: function (e) { var v = e.target.value; if (/^\d{4}-\d{2}-\d{2}$/.test(v) && v < today) { state.orderDay = v; state.backOpen = false; renderSell(); } } }),
+    h('div', { class: 'hint', text: 'For sales written on paper while the iPad was not in use. Orders stay on this day until you tap Back to today.' })));
+  else if (!state.orderDay) ticket.appendChild(h('button', { class: 'rowlink', type: 'button', id: 'late-open', text: 'Enter an order from an earlier day', onclick: function () { state.backOpen = true; renderSell(); } }));
   root.appendChild(h('div', { class: 'sell' }, left, ticket));
 }
 function tile(label, value, cls, id) { return h('div', { class: 'tile' + (cls ? ' ' + cls : '') }, h('div', { class: 'label', text: label }), h('div', { class: 'v num', id: id, text: value })); }
@@ -612,6 +702,18 @@ function renderDay() {
   root.appendChild(h('div', { class: 'tiles' }, tile('Profit', fmt(s.profit), 'hero', 'day-profit'), tile('Sales', fmt(s.sales), '', 'day-sales'), tile('Cost of items', fmt(s.cost), '', 'day-cost'), tile('Orders', String(s.count), '', 'day-count')));
   root.appendChild(h('div', { class: 'split' }, tile('Cash · ' + s.cashCount + ' order' + (s.cashCount === 1 ? '' : 's'), fmt(s.cash), '', 'day-cash'), tile('QR · ' + s.qrCount + ' order' + (s.qrCount === 1 ? '' : 's'), fmt(s.qr), '', 'day-qr')));
   if (!list.length) { root.appendChild(h('div', { class: 'empty', text: 'No orders saved on this day. Orders appear here as soon as you tap Save order in Sell.' })); return; }
+  /* cash drawer check: float + cash sales should equal the cash counted at closing */
+  var cnt = state.dayOrders._count, hasCount = !!(cnt && typeof cnt.counted === 'number');
+  if (state.cf.day !== k) { state.cf = { day: k, float: hasCount && cnt.float ? (cnt.float / 100).toFixed(2) : '', counted: hasCount ? (cnt.counted / 100).toFixed(2) : '' }; state.cfErr = ''; }
+  var cf = state.cf, expected = (hasCount ? (cnt.float | 0) : 0) + s.cash, diff = hasCount ? cnt.counted - expected : 0;
+  root.appendChild(h('div', { class: 'panel', id: 'cash-panel', style: 'margin-bottom:18px' }, h('h2', { text: 'Cash drawer check' }),
+    h('form', { class: 'form', onsubmit: function (e) { e.preventDefault(); saveCount(); } },
+      h('div', { class: 'field' }, h('label', { class: 'label', for: 'c-float', text: 'Float at the start (RM)' }), h('input', { id: 'c-float', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0.00', value: cf.float, oninput: function (e) { cf.float = e.target.value; } })),
+      h('div', { class: 'field' }, h('label', { class: 'label', for: 'c-counted', text: 'Cash counted at closing (RM)' }), h('input', { id: 'c-counted', type: 'text', inputmode: 'decimal', autocomplete: 'off', value: cf.counted, oninput: function (e) { cf.counted = e.target.value; } })),
+      h('div', { class: 'field' }, h('button', { class: 'btn primary', type: 'submit', id: 'c-save', text: 'Save count' }))),
+    state.cfErr ? h('div', { class: 'err', id: 'c-err', role: 'alert', text: state.cfErr }) : null,
+    hasCount ? h('div', { class: 'verdict ' + (diff === 0 ? 'pos' : diff < 0 ? 'neg' : ''), id: 'cash-result', text: diff === 0 ? 'Drawer matches' : diff < 0 ? 'Short by ' + fmt(-diff) : 'Over by ' + fmt(diff) }) : null,
+    h('div', { class: 'hint', id: 'cash-expected', text: hasCount ? 'Expected in the drawer: float ' + fmt(cnt.float | 0) + ' + cash sales ' + fmt(s.cash) + ' = ' + fmt(expected) + '.' : 'Count the drawer when you close. The till compares it with the float plus today\'s cash sales (' + fmt(s.cash) + ').' })));
   var itemsPanel = h('div', { class: 'panel' }, h('h2', { text: 'Items sold' }), h('div', { class: 'scroll' }, h('table', null,
     h('thead', null, h('tr', null, h('th', { text: 'Item' }), h('th', { class: 'r', text: 'Qty' }), h('th', { class: 'r', text: 'Sales' }), h('th', { class: 'r', text: 'Profit' }))),
     h('tbody', null, s.items.length ? s.items.map(function (b) { var p = b.sales - b.cost; return h('tr', null, h('td', { text: b.name }), h('td', { class: 'r num', text: b.qty }), h('td', { class: 'r num', text: fmt(b.sales) }), h('td', { class: 'r num ' + (p < 0 ? 'neg' : 'pos'), text: fmt(p) + (b.missing ? ' *' : '') })); })
@@ -622,9 +724,14 @@ function renderDay() {
     h('tbody', null, list.map(function (o) {
       return h('tr', { class: o.voided ? 'voided' : '', 'data-order': o.id }, h('td', { class: 'num', style: 'white-space:nowrap', text: timeOf(o.ts) }),
         h('td', { text: o.items.map(function (l) { return l.qty + ' × ' + l.name; }).join(', ') }),
-        h('td', null, h('span', { class: 'pill' + (o.voided ? ' void' : ''), text: o.voided ? 'Cancelled' : (PAY[o.pay] || 'Cash') })),
+        h('td', null, h('span', { class: 'pill' + (o.voided ? ' void' : ''), text: o.voided ? 'Cancelled' : (PAY[o.pay] || 'Cash') }),
+          o.voided && o.voidReason ? h('div', { class: 'hint', text: o.voidReason }) : null, o.backdated ? h('div', { class: 'hint', text: 'Entered later' }) : null),
         h('td', { class: 'r num', text: fmt(o.total) }),
-        h('td', { class: 'r' }, h('button', { class: 'btn small' + (o.voided ? '' : ' danger'), type: 'button', text: o.voided ? 'Restore' : 'Cancel order', onclick: function () { setVoid(k, o.id, !o.voided); } })));
+        h('td', { class: 'r' }, o.voided ? h('button', { class: 'btn small', type: 'button', text: 'Restore', onclick: function () { setVoid(k, o.id, false); } })
+          : state.voidAsk === o.id ? h('div', { class: 'rowbtns', style: 'justify-content:flex-end' }, h('span', { class: 'hint', style: 'align-self:center', text: 'Why?' }),
+              VOID_REASONS.map(function (r) { return h('button', { class: 'btn small danger', type: 'button', 'data-reason': r, text: r, onclick: function () { state.voidAsk = null; setVoid(k, o.id, true, r); } }); }),
+              h('button', { class: 'btn small', type: 'button', text: 'Keep order', onclick: function () { state.voidAsk = null; renderDay(); } }))
+          : h('button', { class: 'btn small danger', type: 'button', text: 'Cancel order', onclick: function () { state.voidAsk = o.id; renderDay(); } })));
     })))));
   root.appendChild(h('div', { class: 'cols' }, itemsPanel, ordersPanel));
 }
@@ -679,9 +786,11 @@ function renderExport() {
       state.exErr ? h('div', { class: 'err', role: 'alert', text: state.exErr }) : null,
       info ? h('div', { class: 'tiles', style: 'margin:0' }, tile('Orders', String(info.summary.count), '', 'ex-count'), tile('Sales', fmt(info.summary.sales), '', 'ex-sales'), tile('Profit', fmt(info.summary.profit), 'hero', 'ex-profit')) : null,
       h('div', null, h('button', { class: 'btn primary', type: 'button', id: 'ex-go', disabled: state.exBusy || !store, text: state.exBusy ? 'Reading orders…' : 'Download Excel file', onclick: exportExcel })),
-      h('div', { class: 'hint', text: 'The file has four sheets: Daily summary, Orders, Items sold and By item. Cancelled orders are listed in Orders and Items sold but left out of the totals.' })));
+      h('div', { class: 'hint', id: 'ex-hint', text: 'The file has five sheets: Daily summary, Orders, Items sold, By item and Spending. Cancelled orders are listed in Orders and Items sold but left out of the totals.' })));
+  var lb = lastBackup();
   if (store && store.exportAll) wrap.appendChild(h('div', { class: 'panel', id: 'backup-panel' }, h('h2', { text: 'Backup' }),
     h('div', { class: 'hint', text: 'Every order is stored on this device only. Download a backup file often and keep it somewhere else, such as iCloud Drive or email. If this device is lost or its browser data is cleared, the backup is the only copy.' }),
+    h('div', { id: 'backup-last', style: 'font-weight:700', text: lb ? 'Last backup: ' + longDay(dayKey(new Date(lb))) + ', ' + timeOf(lb) : 'No backup has been made on this device yet.' }),
     h('div', { class: 'rowbtns' }, h('button', { class: 'btn primary', type: 'button', id: 'backup-go', text: 'Download backup file', onclick: downloadBackup }),
       h('label', { class: 'btn', for: 'backup-file', style: 'display:inline-flex; align-items:center', text: 'Restore from a backup file' })),
     h('input', { type: 'file', id: 'backup-file', accept: '.json,application/json', style: 'position:absolute; width:1px; height:1px; opacity:0', onchange: function (e) {
@@ -708,13 +817,27 @@ function dashStats(days, expenses, menu, from, to) {
   var tot = summarize(all), cats = [], catMap = {};
   function cat(name) { if (!catMap[name]) { catMap[name] = { name: name, sales: 0 }; cats.push(catMap[name]); } return catMap[name]; }
   allItems(menu).forEach(function (it) { cat(it.cat || 'Other'); }); /* colour follows the group's place in the menu, not its rank */
-  orderList(all).forEach(function (o) { if (o.voided) return; o.items.forEach(function (l) { cat((menu[l.id] && menu[l.id].cat) || 'Other').sales += l.qty * l.price; }); });
+  var hourMap = {}, addonOrders = 0;
+  orderList(all).forEach(function (o) {
+    if (o.voided) return;
+    var addon = false;
+    o.items.forEach(function (l) { var c = l.cat || (menu[l.id] && menu[l.id].cat) || 'Other'; cat(c).sales += l.qty * l.price; if (c === 'Add-ons') addon = true; });
+    if (addon) addonOrders++;
+    if (o.backdated) return; /* entered later, so its clock time is not when it was sold */
+    var hr = new Date(o.ts).getHours(), b = hourMap[hr] || (hourMap[hr] = { hour: hr, sales: 0, count: 0 });
+    b.sales += o.total | 0; b.count++;
+  });
   var parts = [], other = 0, slot = 0;
   cats.forEach(function (c) { if (c.name !== 'Other' && slot < 6) { slot++; if (c.sales > 0) parts.push({ name: c.name, sales: c.sales, color: 'var(--s' + slot + ')' }); } else other += c.sales; });
   if (other > 0) parts.push({ name: 'Other', sales: other, color: 'var(--s-other)' });
-  var spent = 0, exps = expenseList(expenses, from, to); exps.forEach(function (e) { spent += e.amount; });
-  return { tot: tot, daily: daily, parts: parts, spent: spent, exps: exps, net: tot.sales - spent };
+  var hrs = Object.keys(hourMap).map(Number).sort(function (a, b) { return a - b; }), hours = [];
+  if (hrs.length) for (var hh = hrs[0]; hh <= hrs[hrs.length - 1]; hh++) hours.push(hourMap[hh] || { hour: hh, sales: 0, count: 0 });
+  var spent = 0, equip = 0, byType = {}, exps = expenseList(expenses, from, to);
+  exps.forEach(function (e) { var c = EXP_CATS.indexOf(e.cat) >= 0 ? e.cat : 'Other'; spent += e.amount; byType[c] = (byType[c] || 0) + e.amount; if (c === EQUIP) equip += e.amount; });
+  var types = EXP_CATS.filter(function (c) { return byType[c] > 0; }).map(function (c) { return { name: c, amount: byType[c] }; });
+  return { tot: tot, daily: daily, parts: parts, spent: spent, equip: equip, types: types, exps: exps, net: tot.sales - spent, hours: hours, addonOrders: addonOrders };
 }
+function hourLabel(hr) { var x = hr % 24; return (x % 12 || 12) + ' ' + (x >= 12 ? 'PM' : 'AM'); }
 function sv(tag, attrs) {
   var el = document.createElementNS('http://www.w3.org/2000/svg', tag), k, i;
   if (attrs) for (k in attrs) { if (attrs[k] == null) continue; if (k === 'text') el.textContent = attrs[k]; else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), attrs[k]); else el.setAttribute(k, attrs[k]); }
@@ -767,12 +890,12 @@ function loadDash() {
     function () { state.dashErr = 'Could not read the records. Check the internet connection and open this tab again.'; if (state.view === 'dash') renderDash(); return false; });
 }
 function addExpense() {
-  var f = state.exp, amount = toSen(f.amount), note = String(f.note || '').trim().slice(0, 80), t = dayKey(new Date());
+  var f = state.exp, amount = toSen(f.amount), note = String(f.note || '').trim().slice(0, 80), t = dayKey(new Date()), type = EXP_CATS.indexOf(f.cat) >= 0 ? f.cat : 'Other';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date || '') || f.date > t) { state.expErr = 'Choose the date the money was spent (today or earlier).'; renderDash(); return Promise.resolve(false); }
   if (!note) { state.expErr = 'Say what the money was spent on, for example Prawns or Packaging.'; renderDash(); return Promise.resolve(false); }
   if (amount == null || isNaN(amount) || amount <= 0) { state.expErr = 'Enter the amount spent in RM, for example 45 or 12.50.'; renderDash(); return Promise.resolve(false); }
   state.expErr = '';
-  return store.saveExpense(newId(), { date: f.date, note: note, amount: amount, ts: Date.now() }).then(function () { state.exp = { date: f.date, note: '', amount: '' }; toast('Spending recorded: ' + note + ' ' + fmt(amount)); return loadDash(); },
+  return store.saveExpense(newId(), { date: f.date, cat: type, note: note, amount: amount, ts: Date.now() }).then(function () { state.exp = { date: f.date, cat: type, note: '', amount: '' }; toast('Spending recorded: ' + note + ' ' + fmt(amount)); return loadDash(); },
     function () { state.expErr = 'Not saved. Check the internet connection and tap Add again.'; renderDash(); return false; });
 }
 function setExpenseDeleted(id, del) {
@@ -789,7 +912,8 @@ function renderDash() {
   if (!state.dash) { root.appendChild(h('div', { class: 'empty', text: 'Loading the records…' })); return; }
   var st = dashStats(state.dash.days, state.dash.expenses, state.menu, rg[0], rg[1]), tot = st.tot, net = st.net;
   root.appendChild(h('div', { class: 'tiles' }, tile(net < 0 ? 'Loss' : 'Gain', fmt(Math.abs(net)), 'hero', 'dash-net'), tile('Sales', fmt(tot.sales), '', 'dash-sales'), tile('Money spent', fmt(st.spent), '', 'dash-spent'),
-    tile('Orders', String(tot.count), '', 'dash-count'), tile('Profit after item costs', fmt(tot.profit), '', 'dash-profit')));
+    tile('Orders', String(tot.count), '', 'dash-count'), tile('Average order', fmt(tot.count ? Math.round(tot.sales / tot.count) : 0), '', 'dash-avg'), tile('Profit after item costs', fmt(tot.profit), '', 'dash-profit')));
+  if (tot.missing) root.appendChild(h('div', { class: 'banner', id: 'dash-cost-warning', text: 'Profit after item costs is overstated: ' + tot.missing + ' item' + (tot.missing === 1 ? '' : 's') + ' sold had no cost set, so they count as RM0.00 cost. Set costs in Menu.' }));
 
   /* money in vs money out */
   var mx = Math.max(tot.sales, st.spent);
@@ -797,6 +921,7 @@ function renderDash() {
   var budget = h('div', { class: 'panel' }, h('h2', { text: 'Money spent vs sales' }),
     h('div', { class: 'meters' }, meter('Sales (money in)', { n: tot.sales, text: fmt(tot.sales) }, mx, '', 'm-sales'), meter('Money spent (money out)', { n: st.spent, text: fmt(st.spent) }, mx, 'out', 'm-spent')),
     verdict,
+    st.equip > 0 ? h('div', { id: 'dash-equip', style: 'font-weight:700', text: 'Leaving out one-off equipment (' + fmt(st.equip) + '), day-to-day trading shows a ' + (net + st.equip < 0 ? 'loss of ' + fmt(-(net + st.equip)) : 'gain of ' + fmt(net + st.equip)) + '.' }) : null,
     h('div', { class: 'hint', text: net < 0 ? 'You have spent more than you have sold in these dates. Stock bought now may sell later, so check a longer period too.' : 'Sales minus the money you logged as spent in these dates. It does not use the item costs from Menu.' }));
 
   /* sales by group */
@@ -816,7 +941,21 @@ function renderDash() {
   var topItems = tot.items.slice(0, 6), best = h('div', { class: 'panel' }, h('h2', { text: 'Best sellers' }));
   if (!topItems.length) best.appendChild(h('div', { class: 'empty', text: 'No sales in these dates yet.' }));
   else best.appendChild(h('div', { class: 'meters', id: 'best-list' }, topItems.map(function (b) { return meter(b.name, { n: b.sales, text: b.qty + ' sold · ' + fmt(b.sales) }, topItems[0].sales, ''); })));
+  if (tot.count) best.appendChild(h('div', { class: 'hint', id: 'addon-rate', text: 'Add-ons went with ' + st.addonOrders + ' of ' + tot.count + ' order' + (tot.count === 1 ? '' : 's') + ' (' + Math.round(st.addonOrders / tot.count * 100) + '%).' }));
   root.appendChild(h('div', { class: 'dash2' }, trend, best));
+
+  /* busiest hours + where the money went */
+  var hoursPanel = h('div', { class: 'panel' }, h('h2', { text: 'Busiest hours' }));
+  if (!st.hours.length) hoursPanel.appendChild(h('div', { class: 'empty', text: 'No sales in these dates yet.' }));
+  else {
+    var hmax = 0; st.hours.forEach(function (x) { if (x.sales > hmax) hmax = x.sales; });
+    hoursPanel.appendChild(h('div', { class: 'meters', id: 'hours-list' }, st.hours.map(function (x) { return meter(hourLabel(x.hour) + ' to ' + hourLabel(x.hour + 1), { n: x.sales, text: x.count + ' order' + (x.count === 1 ? '' : 's') + ' · ' + fmt(x.sales) }, hmax, ''); })));
+    hoursPanel.appendChild(h('div', { class: 'hint', text: 'Orders entered for an earlier day are left out, because their clock time is not when they were sold.' }));
+  }
+  var typePanel = h('div', { class: 'panel' }, h('h2', { text: 'Spending by type' }));
+  if (!st.types.length) typePanel.appendChild(h('div', { class: 'empty', text: 'Nothing logged in these dates.' }));
+  else typePanel.appendChild(h('div', { class: 'meters', id: 'type-list' }, st.types.map(function (x) { return meter(x.name, { n: x.amount, text: fmt(x.amount) + ' · ' + Math.round(x.amount / st.spent * 100) + '%' }, st.types.reduce(function (m, y) { return Math.max(m, y.amount); }, 0), 'out'); })));
+  root.appendChild(h('div', { class: 'dash2' }, hoursPanel, typePanel));
 
   /* spending log */
   var f = state.exp;
@@ -824,18 +963,19 @@ function renderDash() {
   var log = h('div', { class: 'panel' }, h('h2', { text: 'Money spent (modal)' }),
     h('form', { class: 'form', id: 'exp-form', onsubmit: function (e) { e.preventDefault(); addExpense(); } },
       h('div', { class: 'field' }, h('label', { class: 'label', for: 'x-date', text: 'Date' }), h('input', { id: 'x-date', type: 'date', max: dayKey(new Date()), value: f.date, onchange: bind('date'), oninput: bind('date') })),
+      h('div', { class: 'field' }, h('label', { class: 'label', for: 'x-cat', text: 'Type' }), h('select', { id: 'x-cat', onchange: bind('cat') }, EXP_CATS.map(function (c) { return h('option', { value: c, text: c, selected: c === f.cat }); }))),
       h('div', { class: 'field' }, h('label', { class: 'label', for: 'x-note', text: 'Spent on' }), h('input', { id: 'x-note', type: 'text', maxlength: '80', autocomplete: 'off', placeholder: 'Prawns, packaging, gas…', value: f.note, oninput: bind('note') })),
       h('div', { class: 'field' }, h('label', { class: 'label', for: 'x-amount', text: 'Amount (RM)' }), h('input', { id: 'x-amount', type: 'text', inputmode: 'decimal', autocomplete: 'off', value: f.amount, oninput: bind('amount') })),
       h('div', { class: 'field' }, h('button', { class: 'btn primary', type: 'submit', id: 'x-add', text: 'Add spending' }))),
     state.expErr ? h('div', { class: 'err', id: 'x-err', role: 'alert', text: state.expErr }) : null);
   if (!st.exps.length) log.appendChild(h('div', { class: 'empty', text: 'Nothing logged in these dates. Add what you spend on ingredients, packaging, gas and rent to see your gain or loss.' }));
   else log.appendChild(h('div', { class: 'scroll' }, h('table', { id: 'exp-table' },
-    h('thead', null, h('tr', null, h('th', { text: 'Date' }), h('th', { text: 'Spent on' }), h('th', { class: 'r', text: 'Amount' }), h('th', { text: '' }))),
-    h('tbody', null, st.exps.map(function (e) { return h('tr', { 'data-exp': e.id }, h('td', { class: 'num', style: 'white-space:nowrap', text: e.date }), h('td', { text: e.note || '' }), h('td', { class: 'r num', text: fmt(e.amount) }),
+    h('thead', null, h('tr', null, h('th', { text: 'Date' }), h('th', { text: 'Type' }), h('th', { text: 'Spent on' }), h('th', { class: 'r', text: 'Amount' }), h('th', { text: '' }))),
+    h('tbody', null, st.exps.map(function (e) { return h('tr', { 'data-exp': e.id }, h('td', { class: 'num', style: 'white-space:nowrap', text: e.date }), h('td', { text: e.cat || 'Other' }), h('td', { text: e.note || '' }), h('td', { class: 'r num', text: fmt(e.amount) }),
       h('td', { class: 'r' }, h('button', { class: 'btn small danger', type: 'button', text: 'Remove', onclick: function () { setExpenseDeleted(e.id, true); } }))); })))));
   root.appendChild(log);
 }
-function render() { if (state.view === 'sell') renderSell(); else if (state.view === 'day') renderDay(); else if (state.view === 'menu') renderMenu(); else if (state.view === 'dash') { renderDash(); loadDash(); } else { renderExport(); if (!state.exInfo && !state.exBusy && store) loadExport(); } }
+function render() { renderBackupBanner(); if (state.view === 'sell') renderSell(); else if (state.view === 'day') renderDay(); else if (state.view === 'menu') renderMenu(); else if (state.view === 'dash') { renderDash(); loadDash(); } else { renderExport(); if (!state.exInfo && !state.exBusy && store) loadExport(); } }
 
 /* ---------- boot ---------- */
 function start(s, dl) {
@@ -851,6 +991,8 @@ function start(s, dl) {
     }
     state.menu = menu; state.menuLoaded = true; if (state.view === 'sell') renderSell(); else if (state.view === 'menu') renderMenu();
   }, onDbError);
+  state.anyOrders = false;
+  if (store.exportAll) store.listDays().then(function (d) { state.anyOrders = Object.keys(d).some(function (k) { return orderList(d[k]).length > 0; }); renderBackupBanner(); }, function () {});
   watchDay(); render();
 }
 function localBoot() {
@@ -862,7 +1004,10 @@ function localBoot() {
 }
 Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) { b.addEventListener('click', function () { setView(b.getAttribute('data-view')); }); });
 render();
-window.__till = { loadDash: loadDash, addExpense: addExpense, dashStats: dashStats, state: state, start: start, LocalStore: LocalStore, IdbStore: IdbStore, DbStore: DbStore, downloadBackup: downloadBackup, restoreBackup: restoreBackup, buildWorkbook: buildWorkbook, summarize: summarize, toSen: toSen, fmt: fmt, setView: setView, saveOrder: saveOrder, saveMenuForm: saveMenuForm, exportExcel: exportExcel, loadExport: loadExport, setVoid: setVoid, dayKey: dayKey };
+document.addEventListener('visibilitychange', function () { if (!document.hidden) rollDay(); });
+window.addEventListener('focus', rollDay);
+setInterval(rollDay, 60000);
+window.__till = { rollDay: rollDay, setToday: function (k) { today = k; }, renderBackupBanner: renderBackupBanner, addExtra: addExtra, saveCount: saveCount, loadDash: loadDash, addExpense: addExpense, dashStats: dashStats, state: state, start: start, LocalStore: LocalStore, IdbStore: IdbStore, DbStore: DbStore, downloadBackup: downloadBackup, restoreBackup: restoreBackup, buildWorkbook: buildWorkbook, summarize: summarize, toSen: toSen, fmt: fmt, setView: setView, saveOrder: saveOrder, saveMenuForm: saveMenuForm, exportExcel: exportExcel, loadExport: loadExport, setVoid: setVoid, dayKey: dayKey };
 if (!window.__TILL_TEST__) {
   var use = window.claude && typeof window.claude.use === 'function' ? window.claude.use.bind(window.claude) : null;
   if (!use) localBoot();
