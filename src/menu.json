@@ -1,0 +1,132 @@
+{
+ "items": {
+  "beef-classic": {
+   "name": "Beef Roll Classic",
+   "cat": "Rolls",
+   "price": 900,
+   "cost": null,
+   "active": true,
+   "sort": 1
+  },
+  "beef-bolognese": {
+   "name": "Beef Roll Bolognese",
+   "cat": "Rolls",
+   "price": 1200,
+   "cost": null,
+   "active": true,
+   "sort": 2
+  },
+  "beef-bigmac": {
+   "name": "Beef Roll Bigmac",
+   "cat": "Rolls",
+   "price": 1300,
+   "cost": null,
+   "active": true,
+   "sort": 3
+  },
+  "sausage-classic": {
+   "name": "Sausage Roll Classic",
+   "cat": "Rolls",
+   "price": 800,
+   "cost": null,
+   "active": true,
+   "sort": 4
+  },
+  "prawn-classic": {
+   "name": "Prawn Roll Classic",
+   "cat": "Rolls",
+   "price": 1200,
+   "cost": null,
+   "active": true,
+   "sort": 5
+  },
+  "crab-classic": {
+   "name": "Crab Roll Classic",
+   "cat": "Rolls",
+   "price": 700,
+   "cost": null,
+   "active": true,
+   "sort": 6
+  },
+  "crab-mentai": {
+   "name": "Crab Roll Mentai",
+   "cat": "Rolls",
+   "price": 1000,
+   "cost": null,
+   "active": true,
+   "sort": 7
+  },
+  "cheesy-wedges": {
+   "name": "Cheesy Wedges",
+   "cat": "Sides",
+   "price": 600,
+   "cost": null,
+   "active": true,
+   "sort": 8
+  },
+  "soup-garlic-bread": {
+   "name": "Mushroom Soup + Garlic Bread",
+   "cat": "Sides",
+   "price": 800,
+   "cost": null,
+   "active": true,
+   "sort": 9
+  },
+  "teh-ais-regular": {
+   "name": "Creamy Teh Ais (Regular)",
+   "cat": "Drinks",
+   "price": 300,
+   "cost": null,
+   "active": true,
+   "sort": 10
+  },
+  "teh-ais-big": {
+   "name": "Creamy Teh Ais (Big)",
+   "cat": "Drinks",
+   "price": 500,
+   "cost": null,
+   "active": true,
+   "sort": 11
+  },
+  "green-tea-regular": {
+   "name": "Green Tea (Regular)",
+   "cat": "Drinks",
+   "price": 300,
+   "cost": null,
+   "active": true,
+   "sort": 12
+  },
+  "green-tea-big": {
+   "name": "Green Tea (Big)",
+   "cat": "Drinks",
+   "price": 500,
+   "cost": null,
+   "active": true,
+   "sort": 13
+  },
+  "cloud-cake": {
+   "name": "Cloud Cake",
+   "cat": "Dessert",
+   "price": 1500,
+   "cost": null,
+   "active": true,
+   "sort": 14
+  },
+  "cheese-sauce": {
+   "name": "Cheese Sauce",
+   "cat": "Add-ons",
+   "price": 200,
+   "cost": null,
+   "active": true,
+   "sort": 15
+  },
+  "cream-cheese": {
+   "name": "Cream Cheese",
+   "cat": "Add-ons",
+   "price": 200,
+   "cost": null,
+   "active": true,
+   "sort": 16
+  }
+ }
+}

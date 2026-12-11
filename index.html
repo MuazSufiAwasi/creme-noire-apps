@@ -1,0 +1,874 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="CN Till"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#5E1220"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}body{margin:0;font:14px system-ui}img{max-width:100%}[hidden]{display:none!important}</style><script>window.__TILL_STANDALONE__=true;window.__TILL_DEFAULT_MENU__={"beef-classic": {"name": "Beef Roll Classic", "cat": "Rolls", "price": 900, "cost": null, "active": true, "sort": 1}, "beef-bolognese": {"name": "Beef Roll Bolognese", "cat": "Rolls", "price": 1200, "cost": null, "active": true, "sort": 2}, "beef-bigmac": {"name": "Beef Roll Bigmac", "cat": "Rolls", "price": 1300, "cost": null, "active": true, "sort": 3}, "sausage-classic": {"name": "Sausage Roll Classic", "cat": "Rolls", "price": 800, "cost": null, "active": true, "sort": 4}, "prawn-classic": {"name": "Prawn Roll Classic", "cat": "Rolls", "price": 1200, "cost": null, "active": true, "sort": 5}, "crab-classic": {"name": "Crab Roll Classic", "cat": "Rolls", "price": 700, "cost": null, "active": true, "sort": 6}, "crab-mentai": {"name": "Crab Roll Mentai", "cat": "Rolls", "price": 1000, "cost": null, "active": true, "sort": 7}, "cheesy-wedges": {"name": "Cheesy Wedges", "cat": "Sides", "price": 600, "cost": null, "active": true, "sort": 8}, "soup-garlic-bread": {"name": "Mushroom Soup + Garlic Bread", "cat": "Sides", "price": 800, "cost": null, "active": true, "sort": 9}, "teh-ais-regular": {"name": "Creamy Teh Ais (Regular)", "cat": "Drinks", "price": 300, "cost": null, "active": true, "sort": 10}, "teh-ais-big": {"name": "Creamy Teh Ais (Big)", "cat": "Drinks", "price": 500, "cost": null, "active": true, "sort": 11}, "green-tea-regular": {"name": "Green Tea (Regular)", "cat": "Drinks", "price": 300, "cost": null, "active": true, "sort": 12}, "green-tea-big": {"name": "Green Tea (Big)", "cat": "Drinks", "price": 500, "cost": null, "active": true, "sort": 13}, "cloud-cake": {"name": "Cloud Cake", "cat": "Dessert", "price": 1500, "cost": null, "active": true, "sort": 14}, "cheese-sauce": {"name": "Cheese Sauce", "cat": "Add-ons", "price": 200, "cost": null, "active": true, "sort": 15}, "cream-cheese": {"name": "Cream Cheese", "cat": "Add-ons", "price": 200, "cost": null, "active": true, "sort": 16}};</script></head><body><title>Crème Noire Till</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=DM+Sans:wght@400;500;700&display=swap">
+<style>
+/* Layout: one-screen till. Top bar with four views; Sell = item grid left, order ticket right (stacks on a phone). */
+:root {
+  --bg: #FBF5E0; --surface: #FFFCF0; --ink: #36080F; --muted: #7A4A50; --line: #E3D29A;
+  --bar-bg: #5E1220; --bar-fg: #F8E7A9;
+  --primary-bg: #5E1220; --primary-fg: #F8E7A9;
+  --soft-bg: #F8E7A9; --soft-fg: #5E1220;
+  --good: #1E6B45; --bad: #B3261E; --warn-bg: #FFE9B0; --warn-fg: #5A3A00;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s-other: #8a7d6a; --grid: #E9DDB4;
+  --display: 'Anton', Impact, 'Arial Narrow', sans-serif;
+  --body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #24060B; --surface: #36080F; --ink: #F8E7A9; --muted: #D9BE8A; --line: #6B2530;
+  --bar-bg: #36080F; --bar-fg: #F8E7A9;
+  --primary-bg: #F8E7A9; --primary-fg: #5E1220;
+  --soft-bg: #5E1220; --soft-fg: #F8E7A9;
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s-other: #9c8f84; --grid: #54202A;
+  --good: #8FDDB0; --bad: #FFA89E; --warn-bg: #5A3A00; --warn-fg: #FFE9B0; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #24060B; --surface: #36080F; --ink: #F8E7A9; --muted: #D9BE8A; --line: #6B2530;
+  --bar-bg: #36080F; --bar-fg: #F8E7A9;
+  --primary-bg: #F8E7A9; --primary-fg: #5E1220;
+  --soft-bg: #5E1220; --soft-fg: #F8E7A9;
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s-other: #9c8f84; --grid: #54202A;
+  --good: #8FDDB0; --bad: #FFA89E; --warn-bg: #5A3A00; --warn-fg: #FFE9B0; color-scheme: dark }
+
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.4; }
+* { box-sizing: border-box; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+
+.app { height: 100%; display: flex; flex-direction: column; }
+.bar { background: var(--bar-bg); color: var(--bar-fg); flex-shrink: 0; }
+.bar-in { display: flex; align-items: center; gap: 12px 20px; flex-wrap: wrap; padding-block: 10px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.brand { font-family: var(--display); font-size: 26px; letter-spacing: 1px; text-transform: uppercase; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.tab { min-height: 48px; padding: 0 20px; border-radius: 999px; border: 2px solid transparent; background: transparent;
+  color: var(--bar-fg); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; font-size: 14px; }
+.tab[aria-selected="true"] { background: var(--bar-fg); color: var(--bar-bg); }
+.tab:focus-visible { outline-color: var(--bar-fg); }
+.status { margin-left: auto; font-size: 13px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; display: flex; align-items: center; gap: 8px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; opacity: .5; }
+.status[data-mode="cloud"] .dot { opacity: 1; }
+
+main { flex: 1 1 0; min-height: 0; overflow: auto; padding-block: 16px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.banner { background: var(--warn-bg); color: var(--warn-fg); border-radius: 12px; padding: 10px 14px; font-weight: 500; margin-bottom: 14px; }
+h2 { font-family: var(--display); font-weight: 400; font-size: 30px; letter-spacing: .5px; text-transform: uppercase; margin: 0; text-wrap: balance; }
+.label { font-size: 13px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+.empty { border: 2px dashed var(--line); border-radius: 16px; padding: 28px 20px; text-align: center; color: var(--muted); font-weight: 500; }
+
+.btn { min-height: 48px; padding: 0 18px; border-radius: 12px; border: 2px solid var(--primary-bg); background: transparent; color: var(--ink); font-weight: 700; }
+.btn.primary { background: var(--primary-bg); color: var(--primary-fg); }
+.btn.big { min-height: 64px; font-family: var(--display); font-size: 26px; letter-spacing: 1px; text-transform: uppercase; width: 100%; }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn.danger { border-color: var(--bad); color: var(--bad); }
+.btn.small { min-height: 44px; padding: 0 14px; font-size: 14px; }
+
+/* Sell */
+.sell { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+@media (min-width: 860px) { .sell { grid-template-columns: minmax(0, 1fr) 380px; align-items: start; } .ticket { position: sticky; top: 0; } }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.chip { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 2px solid var(--line); background: var(--surface); font-weight: 700; }
+.chip[aria-pressed="true"] { background: var(--soft-bg); color: var(--soft-fg); border-color: var(--soft-bg); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.item { position: relative; min-height: 104px; padding: 14px; border-radius: 16px; border: 2px solid var(--line); background: var(--surface);
+  display: flex; flex-direction: column; justify-content: space-between; gap: 8px; text-align: left; }
+.item:active { transform: scale(.98); }
+.item .n { font-weight: 700; font-size: 17px; line-height: 1.2; overflow-wrap: anywhere; }
+.item .p { font-family: var(--display); font-size: 26px; }
+.item.in { border-color: var(--primary-bg); }
+.badge { position: absolute; top: -8px; right: -8px; min-width: 30px; height: 30px; padding: 0 8px; border-radius: 999px; background: var(--primary-bg); color: var(--primary-fg);
+  display: flex; align-items: center; justify-content: center; font-weight: 700; }
+.ticket { background: var(--surface); border: 2px solid var(--line); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.lines { display: flex; flex-direction: column; gap: 10px; }
+.line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; }
+.line .n { font-weight: 700; overflow-wrap: anywhere; }
+.line .s { color: var(--muted); font-size: 14px; }
+.step { display: flex; align-items: center; gap: 6px; }
+.step button { width: 44px; height: 44px; border-radius: 12px; border: 2px solid var(--line); background: var(--bg); font-size: 22px; font-weight: 700; line-height: 1; }
+.step .q { min-width: 26px; text-align: center; font-weight: 700; font-size: 18px; }
+.total { display: flex; justify-content: space-between; align-items: baseline; border-top: 2px solid var(--line); padding-top: 12px; }
+.total .v { font-family: var(--display); font-size: 44px; line-height: 1; }
+.seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.seg button { min-height: 60px; border-radius: 14px; border: 2px solid var(--line); background: var(--bg); font-weight: 700; font-size: 18px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+.seg button[aria-pressed="true"] { background: var(--soft-bg); color: var(--soft-fg); border-color: var(--primary-bg); }
+.tender { display: flex; gap: 8px; flex-wrap: wrap; }
+.tender button { min-height: 44px; padding: 0 14px; border-radius: 10px; border: 2px solid var(--line); background: var(--bg); font-weight: 700; }
+.tender button[aria-pressed="true"] { background: var(--soft-bg); color: var(--soft-fg); border-color: var(--primary-bg); }
+.tender input { min-height: 44px; width: 150px; padding: 0 12px; border-radius: 10px; border: 2px solid var(--line); background: var(--surface); font-weight: 700; }
+.change { font-weight: 700; }
+.rowlink { background: none; border: 0; padding: 8px 0; color: var(--muted); font-weight: 700; text-decoration: underline; min-height: 44px; }
+
+/* Day */
+.dayhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.dayhead input[type="date"], .field input, .field select { min-height: 48px; padding: 0 12px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.tile { background: var(--surface); border: 2px solid var(--line); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.tile .v { font-family: var(--display); font-size: 40px; line-height: 1.05; }
+.tile.hero { background: var(--primary-bg); color: var(--primary-fg); border-color: var(--primary-bg); }
+.tile.hero .label { color: inherit; opacity: .85; }
+.split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+@media (min-width: 980px) { .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; } }
+.panel { background: var(--surface); border: 2px solid var(--line); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+td.r, th.r { text-align: right; white-space: nowrap; }
+.pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; background: var(--soft-bg); color: var(--soft-fg); }
+.pill.void { background: transparent; color: var(--bad); border: 2px solid var(--bad); }
+tr.voided td:not(:last-child) { opacity: .5; text-decoration: line-through; }
+.pos { color: var(--good); } .neg { color: var(--bad); }
+
+/* Dashboard */
+.dash2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin-bottom: 18px; }
+@media (min-width: 980px) { .dash2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+.donut { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+.donut svg { width: 220px; max-width: 100%; height: auto; flex-shrink: 0; }
+.legend { display: flex; flex-direction: column; gap: 8px; flex: 1 1 200px; min-width: 0; }
+.legend .row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; }
+.sw { width: 14px; height: 14px; border-radius: 4px; }
+.chart svg { width: 100%; height: auto; display: block; }
+.chart text { fill: var(--muted); font-size: 12px; font-family: var(--body); }
+.mark { cursor: pointer; }
+.readout { min-height: 1.4em; font-weight: 700; }
+.meters { display: flex; flex-direction: column; gap: 12px; }
+.meter .top { display: flex; justify-content: space-between; gap: 12px; font-weight: 700; }
+.meter .top span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.track { height: 14px; border-radius: 7px; background: var(--grid); overflow: hidden; margin-top: 4px; }
+.fill { height: 100%; border-radius: 0 7px 7px 0; background: var(--primary-bg); min-width: 2px; }
+.fill.out { background: var(--muted); }
+.verdict { font-family: var(--display); font-size: 30px; line-height: 1.1; }
+
+/* Menu + export forms */
+.form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; align-items: end; }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field input, .field select { width: 100%; }
+.err { color: var(--bad); font-weight: 700; }
+.hint { color: var(--muted); font-size: 14px; }
+.stack { display: flex; flex-direction: column; gap: 16px; }
+.rowbtns { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); max-width: min(560px, calc(100% - 32px));
+  background: var(--primary-bg); color: var(--primary-fg); border-radius: 14px; padding: 12px 16px; display: flex; align-items: center; gap: 14px; font-weight: 700; z-index: 20;
+  box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+.toast.error { background: var(--bad); color: #FFFFFF; }
+.toast button { min-height: 40px; padding: 0 14px; border-radius: 10px; border: 2px solid currentColor; background: transparent; color: inherit; font-weight: 700; }
+@media (prefers-reduced-motion: no-preference) { .toast { animation: rise .18s ease-out; } @keyframes rise { from { opacity: 0; transform: translate(-50%, 10px); } } }
+</style>
+
+<div class="app">
+  <header class="bar"><div class="bar-in">
+    <div class="brand">Crème Noire</div>
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button class="tab" role="tab" id="tab-sell" data-view="sell" aria-selected="true">Sell</button>
+      <button class="tab" role="tab" id="tab-day" data-view="day" aria-selected="false">Daily profit</button>
+      <button class="tab" role="tab" id="tab-dash" data-view="dash" aria-selected="false">Dashboard</button>
+      <button class="tab" role="tab" id="tab-menu" data-view="menu" aria-selected="false">Menu</button>
+      <button class="tab" role="tab" id="tab-export" data-view="export" aria-selected="false">Export</button>
+    </nav>
+    <div class="status" id="status" data-mode="connecting"><span class="dot"></span><span id="status-text">Connecting</span></div>
+  </div></header>
+  <main id="main">
+    <div class="banner" id="local-banner" hidden>Not connected to the shared record. Orders are being saved on this device only. Download a backup from Export.</div>
+    <section id="view-sell" aria-labelledby="tab-sell"></section>
+    <section id="view-day" aria-labelledby="tab-day" hidden></section>
+    <section id="view-dash" aria-labelledby="tab-dash" hidden></section>
+    <section id="view-menu" aria-labelledby="tab-menu" hidden></section>
+    <section id="view-export" aria-labelledby="tab-export" hidden></section>
+  </main>
+</div>
+<div id="toast-host" role="status" aria-live="polite"></div>
+
+<script src="xlsx.full.min.js"></script>
+<script>
+(function () {
+'use strict';
+
+/* ---------- helpers ---------- */
+var $ = function (s, r) { return (r || document).querySelector(s); };
+function h(tag, attrs) {
+  var el = document.createElement(tag), k, v, i;
+  if (attrs) for (k in attrs) {
+    v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'text') el.textContent = v;
+    else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), v);
+    else if (k === 'disabled' || k === 'hidden') el[k] = !!v;
+    else if (k === 'value') el.value = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  var kids = [];
+  for (i = 2; i < arguments.length; i++) kids = kids.concat(arguments[i]);
+  kids.forEach(function (kid) {
+    if (kid == null || kid === false) return;
+    el.appendChild(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  });
+  return el;
+}
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+function fmt(sen) { var neg = sen < 0; return (neg ? '-' : '') + 'RM' + (Math.abs(sen) / 100).toFixed(2); }
+function toSen(str) {
+  var t = String(str == null ? '' : str).trim().replace(/^rm\s*/i, '');
+  if (t === '') return null;
+  if (!/^\d+(\.\d{1,2})?$/.test(t)) return NaN;
+  return Math.round(Number(t) * 100);
+}
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function dayKey(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function parseDay(k) { var p = k.split('-'); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])); }
+function addDays(k, n) { var d = parseDay(k); d.setDate(d.getDate() + n); return dayKey(d); }
+function timeOf(ts) { var d = new Date(ts), hh = d.getHours(), ap = hh >= 12 ? 'PM' : 'AM'; hh = hh % 12 || 12; return hh + ':' + pad(d.getMinutes()) + ' ' + ap; }
+function longDay(k) { return parseDay(k).toLocaleDateString('en-MY', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); }
+function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function withTimeout(p, ms) {
+  return new Promise(function (res, rej) {
+    var t = setTimeout(function () { rej({ code: 'timeout', message: 'Timed out' }); }, ms || 12000);
+    p.then(function (v) { clearTimeout(t); res(v); }, function (e) { clearTimeout(t); rej(e); });
+  });
+}
+var PAY = { cash: 'Cash', qr: 'QR' };
+
+/* ---------- stores ---------- */
+function LocalStore() {
+  var KEY = 'cn-till-v1', mem = { menu: {}, days: {} }, subs = [];
+  try { var raw = localStorage.getItem(KEY); if (raw) mem = JSON.parse(raw); } catch (e) {}
+  if (!mem.menu) mem.menu = {}; if (!mem.days) mem.days = {}; if (!mem.expenses) mem.expenses = {};
+  function commit() { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) {} subs.slice().forEach(function (f) { f(); }); }
+  function sub(f) { subs.push(f); f(); return function () { subs = subs.filter(function (x) { return x !== f; }); }; }
+  return {
+    kind: 'local',
+    subscribeMenu: function (cb) { return sub(function () { cb(clone(mem.menu)); }); },
+    subscribeDay: function (k, cb) { return sub(function () { cb(clone(mem.days[k] || {})); }); },
+    saveMenuItem: function (id, item) { mem.menu[id] = Object.assign({}, mem.menu[id], item); commit(); return Promise.resolve(); },
+    putOrder: function (k, id, order) { if (!mem.days[k]) mem.days[k] = {}; mem.days[k][id] = clone(order); commit(); return Promise.resolve(); },
+    patchOrder: function (k, id, patch) { if (!mem.days[k] || !mem.days[k][id]) return Promise.reject({ code: 'invalid_argument' }); Object.assign(mem.days[k][id], patch); commit(); return Promise.resolve(); },
+    listDays: function () { return Promise.resolve(clone(mem.days)); },
+    listExpenses: function () { return Promise.resolve(clone(mem.expenses)); },
+    saveExpense: function (id, e) { mem.expenses[id] = Object.assign({}, mem.expenses[id], e); commit(); return Promise.resolve(); },
+    exportAll: function () { return Promise.resolve(clone(mem)); },
+    importAll: function (data) { var n = mergeBackup(mem, data); commit(); return Promise.resolve(n); }
+  };
+}
+/* Merge a backup into {menu, days}: backup wins per menu item and per order. Returns the number of orders read. */
+function mergeBackup(mem, data) {
+  if (!data || typeof data !== 'object' || typeof data.days !== 'object' || !data.days) throw new Error('bad backup');
+  var n = 0;
+  if (!mem.expenses) mem.expenses = {};
+  Object.keys(data.expenses || {}).forEach(function (id) { var e = data.expenses[id]; if (e && typeof e.amount === 'number' && /^\d{4}-\d{2}-\d{2}$/.test(e.date || '')) mem.expenses[id] = e; });
+  Object.keys(data.menu || {}).forEach(function (id) { var it = data.menu[id]; if (it && typeof it.name === 'string' && typeof it.price === 'number') mem.menu[id] = it; });
+  Object.keys(data.days).forEach(function (k) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !data.days[k] || typeof data.days[k] !== 'object') return;
+    if (!mem.days[k]) mem.days[k] = {};
+    Object.keys(data.days[k]).forEach(function (id) { var o = data.days[k][id]; if (o && typeof o.ts === 'number' && Array.isArray(o.items)) { mem.days[k][id] = o; n++; } });
+  });
+  return n;
+}
+/* On-device store backed by IndexedDB (larger and more durable than localStorage). One record for the menu, one per day. */
+function IdbStore() {
+  var mem = { menu: {}, days: {}, expenses: {} }, subs = [];
+  var dbp = new Promise(function (res, rej) {
+    var rq = indexedDB.open('cn-till', 1);
+    rq.onupgradeneeded = function () { rq.result.createObjectStore('kv'); };
+    rq.onsuccess = function () { res(rq.result); };
+    rq.onerror = function () { rej(rq.error); };
+    rq.onblocked = function () { rej(new Error('blocked')); };
+  });
+  function putMany(pairs) {
+    return dbp.then(function (db) { return new Promise(function (res, rej) {
+      var tx = db.transaction('kv', 'readwrite'), st = tx.objectStore('kv');
+      pairs.forEach(function (p) { st.put(p[1], p[0]); });
+      tx.oncomplete = function () { res(); }; tx.onerror = tx.onabort = function () { rej(tx.error || new Error('write failed')); };
+    }); });
+  }
+  var ready = dbp.then(function (db) { return new Promise(function (res, rej) {
+    var tx = db.transaction('kv', 'readonly'), st = tx.objectStore('kv'), kq = st.getAllKeys(), vq = st.getAll();
+    tx.oncomplete = function () {
+      kq.result.forEach(function (k, i) { if (k === 'menu') mem.menu = vq.result[i] || {}; else if (k === 'expenses') mem.expenses = vq.result[i] || {}; else if (String(k).indexOf('day:') === 0) mem.days[String(k).slice(4)] = vq.result[i] || {}; });
+      res();
+    };
+    tx.onerror = tx.onabort = function () { rej(tx.error || new Error('read failed')); };
+  }); });
+  function notify() { subs.slice().forEach(function (f) { f(); }); }
+  function sub(f) { subs.push(f); ready.then(f); return function () { subs = subs.filter(function (x) { return x !== f; }); }; }
+  return {
+    kind: 'local', ready: ready,
+    subscribeMenu: function (cb) { return sub(function () { cb(clone(mem.menu)); }); },
+    subscribeDay: function (k, cb) { return sub(function () { cb(clone(mem.days[k] || {})); }); },
+    saveMenuItem: function (id, item) { return ready.then(function () { var next = clone(mem.menu); next[id] = Object.assign({}, next[id], item); return putMany([['menu', next]]).then(function () { mem.menu = next; notify(); }); }); },
+    putOrder: function (k, id, order) { return ready.then(function () { var day = clone(mem.days[k] || {}); day[id] = clone(order); return putMany([['day:' + k, day]]).then(function () { mem.days[k] = day; notify(); }); }); },
+    patchOrder: function (k, id, patch) { return ready.then(function () { if (!mem.days[k] || !mem.days[k][id]) return Promise.reject({ code: 'invalid_argument' }); var day = clone(mem.days[k]); Object.assign(day[id], patch); return putMany([['day:' + k, day]]).then(function () { mem.days[k] = day; notify(); }); }); },
+    listDays: function () { return ready.then(function () { return clone(mem.days); }); },
+    listExpenses: function () { return ready.then(function () { return clone(mem.expenses); }); },
+    saveExpense: function (id, e) { return ready.then(function () { var next = clone(mem.expenses); next[id] = Object.assign({}, next[id], e); return putMany([['expenses', next]]).then(function () { mem.expenses = next; }); }); },
+    exportAll: function () { return ready.then(function () { return clone(mem); }); },
+    importAll: function (data) { return ready.then(function () {
+      var next = clone(mem), n = mergeBackup(next, data), pairs = [['menu', next.menu], ['expenses', next.expenses]];
+      Object.keys(next.days).forEach(function (k) { pairs.push(['day:' + k, next.days[k]]); });
+      return putMany(pairs).then(function () { mem = next; notify(); return n; });
+    }); }
+  };
+}
+function DbStore(db) {
+  var menuRef = db.doc('config/menu'), expRef = db.doc('config/expenses');
+  function dayRef(k) { return db.doc('days/' + k); }
+  function merge(ref, body) { return ref.get().then(function (s) { return s.exists ? ref.update(body) : ref.set(body); }); }
+  function wrap(obj, key) { var o = {}; o[key] = obj; return o; }
+  return {
+    kind: 'cloud',
+    subscribeMenu: function (cb, onErr) { return menuRef.onSnapshot(function (s) { var d = s.exists ? s.data() : null; cb(clone((d && d.items) || {})); }, onErr); },
+    subscribeDay: function (k, cb, onErr) { return dayRef(k).onSnapshot(function (s) { var d = s.exists ? s.data() : null; cb(clone((d && d.orders) || {})); }, onErr); },
+    saveMenuItem: function (id, item) { return withTimeout(merge(menuRef, { items: wrap(item, id) })); },
+    putOrder: function (k, id, order) { return withTimeout(merge(dayRef(k), { orders: wrap(order, id) })); },
+    patchOrder: function (k, id, patch) { return withTimeout(dayRef(k).update({ orders: wrap(patch, id) })); },
+    listExpenses: function () { return withTimeout(expRef.get()).then(function (s) { var d = s.exists ? s.data() : null; return clone((d && d.items) || {}); }); },
+    saveExpense: function (id, e) { return withTimeout(merge(expRef, { items: wrap(e, id) })); },
+    listDays: function () {
+      return withTimeout(db.collection('days').limit(1000).get(), 20000).then(function (q) {
+        var out = {}; q.docs.forEach(function (d) { var b = d.data() || {}; out[d.id] = clone(b.orders || {}); }); return out;
+      });
+    }
+  };
+}
+
+/* ---------- state ---------- */
+var today = dayKey(new Date());
+var state = { view: 'sell', menu: {}, menuLoaded: false, cat: 'All', cart: {}, pay: null, tendered: null, tenderText: '', tenderBad: false, orderId: newId(), saving: false,
+  day: today, dayOrders: {}, dayLoaded: false, editing: null, formErr: '', exFrom: today, exTo: today, exInfo: null, exBusy: false, exErr: '',
+  dashPreset: 'd7', dash: null, dashErr: '', exp: { date: today, note: '', amount: '' }, expErr: '' };
+var store = null, downloads = null, unsubDay = null;
+try { var saved = JSON.parse(localStorage.getItem('cn-till-cart') || 'null'); if (saved && saved.cart) { state.cart = saved.cart; } } catch (e) {}
+function persistCart() { try { localStorage.setItem('cn-till-cart', JSON.stringify({ cart: state.cart })); } catch (e) {} }
+
+/* ---------- pure logic ---------- */
+function activeItems(menu) {
+  return Object.keys(menu).map(function (id) { return Object.assign({ id: id }, menu[id]); })
+    .filter(function (it) { return it.active !== false && it.name; })
+    .sort(function (a, b) { return (a.sort || 0) - (b.sort || 0) || String(a.name).localeCompare(String(b.name)); });
+}
+function allItems(menu) {
+  return Object.keys(menu).map(function (id) { return Object.assign({ id: id }, menu[id]); }).filter(function (it) { return it.name; })
+    .sort(function (a, b) { return (a.sort || 0) - (b.sort || 0) || String(a.name).localeCompare(String(b.name)); });
+}
+function cartLines(menu, cart) {
+  var out = [];
+  activeItems(menu).forEach(function (it) { var q = cart[it.id] | 0; if (q > 0) out.push({ id: it.id, name: it.name, qty: q, price: it.price | 0, cost: (it.cost == null ? null : it.cost | 0) }); });
+  return out;
+}
+function buildOrder(id, lines, pay, tendered, ts) {
+  var total = 0, cost = 0, missing = false;
+  lines.forEach(function (l) { total += l.qty * l.price; if (l.cost == null) missing = true; else cost += l.qty * l.cost; });
+  return { id: id, ts: ts, items: lines.map(function (l) { return { id: l.id, name: l.name, qty: l.qty, price: l.price, cost: l.cost }; }),
+    total: total, cost: cost, costMissing: missing, pay: pay, tendered: (pay === 'cash' && tendered != null) ? tendered : null, voided: false };
+}
+function orderList(orders) { return Object.keys(orders).map(function (id) { return Object.assign({ id: id }, orders[id]); }).filter(function (o) { return o.ts && o.items; }).sort(function (a, b) { return b.ts - a.ts; }); }
+function summarize(orders) {
+  var s = { count: 0, voided: 0, sales: 0, cost: 0, profit: 0, cash: 0, qr: 0, cashCount: 0, qrCount: 0, missing: 0, byItem: {} };
+  orderList(orders).forEach(function (o) {
+    if (o.voided) { s.voided++; return; }
+    s.count++; s.sales += o.total | 0; s.cost += o.cost | 0;
+    if (o.pay === 'qr') { s.qr += o.total | 0; s.qrCount++; } else { s.cash += o.total | 0; s.cashCount++; }
+    (o.items || []).forEach(function (l) {
+      var b = s.byItem[l.name] || (s.byItem[l.name] = { name: l.name, qty: 0, sales: 0, cost: 0, missing: false });
+      b.qty += l.qty; b.sales += l.qty * l.price;
+      if (l.cost == null) { b.missing = true; s.missing += l.qty; } else b.cost += l.qty * l.cost;
+    });
+  });
+  s.profit = s.sales - s.cost;
+  s.items = Object.keys(s.byItem).map(function (k) { return s.byItem[k]; }).sort(function (a, b) { return b.sales - a.sales; });
+  return s;
+}
+function rm(sen) { return Math.round(sen) / 100; }
+function buildWorkbook(days, from, to, expenses) {
+  var keys = Object.keys(days).filter(function (k) { return k >= from && k <= to; }).sort();
+  var orders = [['Date', 'Time', 'Order ID', 'Items', 'Quantity', 'Payment', 'Sales (RM)', 'Cost (RM)', 'Profit (RM)', 'Cash received (RM)', 'Change (RM)', 'Status']];
+  var lines = [['Date', 'Time', 'Order ID', 'Item', 'Qty', 'Unit price (RM)', 'Unit cost (RM)', 'Line sales (RM)', 'Line cost (RM)', 'Line profit (RM)', 'Payment', 'Status']];
+  var daily = [['Date', 'Orders', 'Sales (RM)', 'Cost (RM)', 'Profit (RM)', 'Cash (RM)', 'QR (RM)', 'Voided orders']];
+  var all = {}, nOrders = 0;
+  keys.forEach(function (k) {
+    var list = orderList(days[k]).reverse();
+    if (!list.length) return;
+    list.forEach(function (o) {
+      var qty = 0, names = [];
+      o.items.forEach(function (l) { qty += l.qty; names.push(l.qty + ' x ' + l.name); });
+      var status = o.voided ? 'Voided' : 'Paid';
+      orders.push([k, timeOf(o.ts), o.id, names.join(', '), qty, PAY[o.pay] || 'Cash', rm(o.total), rm(o.cost), rm(o.total - o.cost),
+        o.tendered == null ? '' : rm(o.tendered), o.tendered == null ? '' : rm(o.tendered - o.total), status]);
+      o.items.forEach(function (l) {
+        var c = l.cost == null ? 0 : l.cost;
+        lines.push([k, timeOf(o.ts), o.id, l.name, l.qty, rm(l.price), l.cost == null ? '' : rm(l.cost), rm(l.qty * l.price), rm(l.qty * c), rm(l.qty * (l.price - c)), PAY[o.pay] || 'Cash', status]);
+      });
+      all[k + '/' + o.id] = o; nOrders++;
+    });
+    var s = summarize(days[k]);
+    daily.push([k, s.count, rm(s.sales), rm(s.cost), rm(s.profit), rm(s.cash), rm(s.qr), s.voided]);
+  });
+  var tot = summarize(all);
+  daily.push(['Total', tot.count, rm(tot.sales), rm(tot.cost), rm(tot.profit), rm(tot.cash), rm(tot.qr), tot.voided]);
+  var byItem = [['Item', 'Qty sold', 'Sales (RM)', 'Cost (RM)', 'Profit (RM)', 'Cost set?']];
+  tot.items.forEach(function (b) { byItem.push([b.name, b.qty, rm(b.sales), rm(b.cost), rm(b.sales - b.cost), b.missing ? 'No' : 'Yes']); });
+  var wb = XLSX.utils.book_new();
+  function add(name, rows, widths) { var ws = XLSX.utils.aoa_to_sheet(rows); ws['!cols'] = widths.map(function (w) { return { wch: w }; }); XLSX.utils.book_append_sheet(wb, ws, name); }
+  add('Daily summary', daily, [12, 8, 12, 12, 12, 12, 12, 14]);
+  add('Orders', orders, [12, 10, 16, 44, 9, 9, 11, 11, 11, 16, 11, 8]);
+  add('Items sold', lines, [12, 10, 16, 30, 6, 14, 14, 14, 14, 14, 9, 8]);
+  add('By item', byItem, [30, 9, 12, 12, 12, 9]);
+  var spend = [['Date', 'Spent on', 'Amount (RM)']], spent = 0;
+  expenseList(expenses || {}, from, to).reverse().forEach(function (e) { spend.push([e.date, e.note || '', rm(e.amount)]); spent += e.amount; });
+  spend.push(['Total spent', '', rm(spent)]); spend.push(['Sales', '', rm(tot.sales)]); spend.push([tot.sales - spent < 0 ? 'Loss' : 'Gain', '', rm(Math.abs(tot.sales - spent))]);
+  add('Spending', spend, [14, 40, 14]);
+  return { wb: wb, orders: nOrders, summary: tot, spent: spent };
+}
+
+/* ---------- toast ---------- */
+var toastTimer = null;
+function toast(msg, opts) {
+  opts = opts || {};
+  var host = $('#toast-host'); host.textContent = '';
+  var el = h('div', { class: 'toast' + (opts.error ? ' error' : '') }, h('span', { text: msg }));
+  if (opts.action) el.appendChild(h('button', { type: 'button', text: opts.action, onclick: function () { host.textContent = ''; opts.fn(); } }));
+  host.appendChild(el);
+  clearTimeout(toastTimer); toastTimer = setTimeout(function () { host.textContent = ''; }, opts.ms || 7000);
+}
+
+/* ---------- actions ---------- */
+function setView(v) {
+  state.view = v;
+  ['sell', 'day', 'dash', 'menu', 'export'].forEach(function (n) { $('#view-' + n).hidden = n !== v; $('#tab-' + n).setAttribute('aria-selected', n === v ? 'true' : 'false'); });
+  if (v === 'menu') { state.editing = null; state.formErr = ''; }
+  render();
+}
+function addToCart(id, n) {
+  var q = (state.cart[id] | 0) + n;
+  if (q <= 0) delete state.cart[id]; else state.cart[id] = Math.min(q, 999);
+  state.tendered = null; state.tenderText = ''; state.tenderBad = false; persistCart(); renderSell();
+}
+function clearCart() { state.cart = {}; state.pay = null; state.tendered = null; state.tenderText = ''; state.tenderBad = false; state.orderId = newId(); persistCart(); }
+function saveOrder() {
+  var lines = cartLines(state.menu, state.cart);
+  if (state.saving || !lines.length || !state.pay || !store || (state.pay === 'cash' && state.tenderBad)) return Promise.resolve(false);
+  var now = new Date(), key = dayKey(now), order = buildOrder(state.orderId, lines, state.pay, state.tendered, now.getTime());
+  state.saving = true; renderSell();
+  return store.putOrder(key, order.id, order).then(function () {
+    state.saving = false; clearCart(); renderSell();
+    toast('Order saved · ' + fmt(order.total) + ' · ' + PAY[order.pay], { action: 'Undo', fn: function () { setVoid(key, order.id, true); } });
+    return true;
+  }, function () {
+    state.saving = false; renderSell();
+    toast('Order not saved. Check the internet connection, then tap Save order again.', { error: true, ms: 10000 });
+    return false;
+  });
+}
+function setVoid(key, id, v) {
+  if (!store) return Promise.resolve(false);
+  return store.patchOrder(key, id, { voided: v }).then(function () { toast(v ? 'Order cancelled. It no longer counts in the totals.' : 'Order restored.'); return true; },
+    function () { toast('Change not saved. Check the internet connection and try again.', { error: true }); return false; });
+}
+function watchDay() {
+  if (unsubDay) { unsubDay(); unsubDay = null; }
+  state.dayLoaded = false; state.dayOrders = {};
+  if (!store) return;
+  var k = state.day;
+  unsubDay = store.subscribeDay(k, function (orders) { if (k !== state.day) return; state.dayOrders = orders; state.dayLoaded = true; if (state.view === 'day') renderDay(); }, onDbError);
+}
+function setDay(k) { if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) return; state.day = k; watchDay(); renderDay(); }
+function onDbError() { setStatus('offline', 'Connection lost. Reload the page'); }
+function saveMenuForm() {
+  var f = state.editing; if (!f || !store) return Promise.resolve(false);
+  var name = String(f.name || '').trim().slice(0, 60), price = toSen(f.price), cost = toSen(f.cost), cat = String(f.cat || '').trim().slice(0, 30) || 'Other';
+  if (!name) { state.formErr = 'Enter the item name.'; renderMenu(true); return Promise.resolve(false); }
+  if (price == null || isNaN(price)) { state.formErr = 'Enter the selling price in RM, for example 12 or 6.50.'; renderMenu(true); return Promise.resolve(false); }
+  if (isNaN(cost)) { state.formErr = 'Enter the cost in RM, for example 4.20, or leave it empty.'; renderMenu(true); return Promise.resolve(false); }
+  var id = f.id || newId(), prev = state.menu[id] || {};
+  var item = { name: name, price: price, cost: cost, cat: cat, active: f.active !== false, sort: prev.sort != null ? prev.sort : Date.now() };
+  state.formErr = '';
+  return store.saveMenuItem(id, item).then(function () { state.editing = null; toast('Saved ' + name + '.'); renderMenu(true); return true; },
+    function () { state.formErr = 'Not saved. Check the internet connection and tap Save again.'; renderMenu(true); return false; });
+}
+function loadExport() {
+  if (!store) return Promise.resolve(null);
+  if (state.exFrom > state.exTo) { state.exErr = 'The start date is after the end date.'; state.exInfo = null; renderExport(); return Promise.resolve(null); }
+  state.exBusy = true; state.exErr = ''; renderExport();
+  return Promise.all([store.listDays(), store.listExpenses()]).then(function (r) {
+    var built = buildWorkbook(r[0], state.exFrom, state.exTo, r[1]);
+    state.exBusy = false; state.exInfo = { orders: built.orders, summary: built.summary, from: state.exFrom, to: state.exTo }; renderExport();
+    return built;
+  }, function () { state.exBusy = false; state.exErr = 'Could not read the orders. Check the internet connection and try again.'; renderExport(); return null; });
+}
+function exportExcel() {
+  return loadExport().then(function (built) {
+    if (!built) return false;
+    if (!built.orders) { toast('No orders in those dates, so there is nothing to export.'); return false; }
+    var bytes = XLSX.write(built.wb, { bookType: 'xlsx', type: 'array' });
+    var blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    var filename = 'creme-noire-sales_' + state.exFrom + (state.exTo !== state.exFrom ? '_to_' + state.exTo : '') + '.xlsx';
+    return saveFile(filename, blob);
+  });
+}
+function saveFile(filename, blob) {
+  if (downloads) {
+    return downloads.save({ filename: filename, data: blob }).then(function () { toast('File saved: ' + filename); return true; },
+      function (e) { if (!e || e.code !== 'declined') toast('The file could not be saved here. Try again in a moment.', { error: true }); return false; });
+  }
+  try { var a = h('a', { href: URL.createObjectURL(blob), download: filename }); document.body.appendChild(a); a.click(); a.remove(); toast('File created: ' + filename); return Promise.resolve(true); }
+  catch (e) { toast('Saving files is not available in this view.', { error: true }); return Promise.resolve(false); }
+}
+function downloadBackup() {
+  return store.exportAll().then(function (data) {
+    var body = JSON.stringify({ app: 'creme-noire-till', version: 1, savedAt: new Date().toISOString(), menu: data.menu, days: data.days, expenses: data.expenses || {} });
+    return saveFile('creme-noire-backup_' + dayKey(new Date()) + '.json', new Blob([body], { type: 'application/json' }));
+  }, function () { toast('Backup could not be read from this device.', { error: true }); return false; });
+}
+function restoreBackup(text) {
+  var data;
+  try { data = JSON.parse(text); } catch (e) { toast('That file is not a Crème Noire backup.', { error: true }); return Promise.resolve(false); }
+  return Promise.resolve().then(function () { return store.importAll(data); }).then(function (n) {
+    state.exInfo = null; toast('Backup restored: ' + n + ' order' + (n === 1 ? '' : 's') + ' read in.'); render(); return true;
+  }, function () { toast('That file is not a Crème Noire backup, so nothing was changed.', { error: true }); return false; });
+}
+
+/* ---------- rendering ---------- */
+function setStatus(mode, text) { var s = $('#status'); s.setAttribute('data-mode', mode); $('#status-text').textContent = text; }
+function icon(kind) {
+  var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('width', '24'); svg.setAttribute('height', '24'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor'); svg.setAttribute('stroke-width', '2'); svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round'); svg.setAttribute('aria-hidden', 'true');
+  var d = kind === 'cash' ? 'M3 7h18v10H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM6 10v4M18 10v4' : 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18h2M18 18h2v2h-2z';
+  var p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d); svg.appendChild(p); return svg;
+}
+function renderSell() {
+  var root = $('#view-sell'); root.textContent = '';
+  var items = activeItems(state.menu);
+  var cats = ['All']; items.forEach(function (it) { var c = it.cat || 'Other'; if (cats.indexOf(c) < 0) cats.push(c); });
+  if (cats.indexOf(state.cat) < 0) state.cat = 'All';
+  var left = h('div', null);
+  if (!state.menuLoaded) left.appendChild(h('div', { class: 'empty', text: 'Loading the menu…' }));
+  else if (!items.length) left.appendChild(h('div', { class: 'empty' }, 'No items on the menu yet. ', h('button', { class: 'rowlink', type: 'button', text: 'Add your first item', onclick: function () { setView('menu'); } })));
+  else {
+    left.appendChild(h('div', { class: 'chips' }, cats.map(function (c) { return h('button', { class: 'chip', type: 'button', 'aria-pressed': c === state.cat ? 'true' : 'false', text: c, onclick: function () { state.cat = c; renderSell(); } }); })));
+    left.appendChild(h('div', { class: 'grid' }, items.filter(function (it) { return state.cat === 'All' || (it.cat || 'Other') === state.cat; }).map(function (it) {
+      var q = state.cart[it.id] | 0;
+      return h('button', { class: 'item' + (q ? ' in' : ''), type: 'button', 'data-item': it.id, 'aria-label': it.name + ', ' + fmt(it.price) + (q ? ', ' + q + ' in order' : ''), onclick: function () { addToCart(it.id, 1); } },
+        h('span', { class: 'n', text: it.name }), h('span', { class: 'p num', text: fmt(it.price) }), q ? h('span', { class: 'badge num', text: q }) : null);
+    })));
+  }
+  var lines = cartLines(state.menu, state.cart), total = 0;
+  lines.forEach(function (l) { total += l.qty * l.price; });
+  var ticket = h('div', { class: 'ticket' }, h('h2', { text: 'Current order' }));
+  if (!lines.length) ticket.appendChild(h('div', { class: 'empty', text: 'Tap an item to start an order.' }));
+  else {
+    ticket.appendChild(h('div', { class: 'lines' }, lines.map(function (l) {
+      return h('div', { class: 'line' }, h('div', null, h('div', { class: 'n', text: l.name }), h('div', { class: 's num', text: fmt(l.price) + ' each' })),
+        h('div', { class: 'step' }, h('button', { type: 'button', 'aria-label': 'One less ' + l.name, text: '−', onclick: function () { addToCart(l.id, -1); } }),
+          h('span', { class: 'q num', text: l.qty }), h('button', { type: 'button', 'aria-label': 'One more ' + l.name, text: '+', onclick: function () { addToCart(l.id, 1); } })),
+        h('div', { class: 'num', style: 'font-weight:700; min-width:76px; text-align:right', text: fmt(l.qty * l.price) }));
+    })));
+  }
+  ticket.appendChild(h('div', { class: 'total' }, h('span', { class: 'label', text: 'Total' }), h('span', { class: 'v num', id: 'cart-total', text: fmt(total) })));
+  ticket.appendChild(h('div', null, h('div', { class: 'label', style: 'margin-bottom:8px', text: 'Paid by' }), h('div', { class: 'seg' }, ['cash', 'qr'].map(function (p) {
+    return h('button', { type: 'button', 'data-pay': p, 'aria-pressed': state.pay === p ? 'true' : 'false', onclick: function () { state.pay = p; if (p !== 'cash') { state.tendered = null; state.tenderText = ''; state.tenderBad = false; } renderSell(); } }, icon(p), PAY[p]);
+  }))));
+  if (state.pay === 'cash' && lines.length) {
+    var opts = [total, 1000, 2000, 5000, 10000].filter(function (v, i, a) { return v >= total && a.indexOf(v) === i; });
+    ticket.appendChild(h('div', null, h('div', { class: 'label', style: 'margin-bottom:8px', text: 'Cash received (optional)' }),
+      h('div', { class: 'tender' }, opts.map(function (v) {
+        var on = state.tendered === v && !state.tenderText;
+        return h('button', { type: 'button', 'data-tender': v, 'aria-pressed': on ? 'true' : 'false', text: v === total ? 'Exact' : fmt(v), onclick: function () { state.tenderText = ''; state.tenderBad = false; state.tendered = on ? null : v; renderSell(); } });
+      }), h('input', { id: 'tender-custom', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: 'Other amount', 'aria-label': 'Other amount received, in RM', value: state.tenderText || '', oninput: function (e) {
+        /* update in place so the field keeps focus while typing */
+        state.tenderText = e.target.value;
+        var v = toSen(e.target.value), msg = $('#change'), text = '';
+        state.tendered = null; state.tenderBad = false;
+        if (v == null) text = '';
+        else if (isNaN(v)) { state.tenderBad = true; text = 'Enter an amount in RM, for example 30 or 27.50.'; }
+        else if (v < total) { state.tenderBad = true; text = 'That is ' + fmt(total - v) + ' short of the total.'; }
+        else { state.tendered = v; text = 'Change to give: ' + fmt(v - total); }
+        msg.textContent = text; msg.className = 'change num' + (state.tenderBad ? ' err' : '');
+        Array.prototype.forEach.call(document.querySelectorAll('.tender button'), function (b) { b.setAttribute('aria-pressed', 'false'); });
+        $('#save-order').disabled = !state.pay || state.saving || !store || state.tenderBad;
+      } })),
+      h('div', { class: 'change num' + (state.tenderBad ? ' err' : ''), id: 'change', 'aria-live': 'polite', style: 'margin-top:8px; min-height:1.4em', text: state.tendered != null ? 'Change to give: ' + fmt(state.tendered - total) : (state.tenderBad ? 'Enter an amount that covers the total, or clear the field.' : '') })));
+  }
+  var hint = !lines.length ? '' : (!state.pay ? 'Choose Cash or QR to save.' : '');
+  ticket.appendChild(h('button', { class: 'btn primary big', type: 'button', id: 'save-order', disabled: !lines.length || !state.pay || state.saving || !store || (state.pay === 'cash' && state.tenderBad), text: state.saving ? 'Saving…' : 'Save order', onclick: saveOrder }));
+  if (hint) ticket.appendChild(h('div', { class: 'hint', text: hint }));
+  if (lines.length) ticket.appendChild(h('button', { class: 'rowlink', type: 'button', id: 'clear-order', text: 'Clear this order', onclick: function () { clearCart(); renderSell(); } }));
+  root.appendChild(h('div', { class: 'sell' }, left, ticket));
+}
+function tile(label, value, cls, id) { return h('div', { class: 'tile' + (cls ? ' ' + cls : '') }, h('div', { class: 'label', text: label }), h('div', { class: 'v num', id: id, text: value })); }
+function renderDay() {
+  var root = $('#view-day'); root.textContent = '';
+  var s = summarize(state.dayOrders), list = orderList(state.dayOrders), k = state.day;
+  root.appendChild(h('div', { class: 'dayhead' },
+    h('button', { class: 'btn small', type: 'button', 'aria-label': 'Previous day', text: '‹ Earlier', onclick: function () { setDay(addDays(state.day, -1)); } }),
+    h('input', { type: 'date', id: 'day-pick', 'aria-label': 'Day shown', value: k, max: today, onchange: function (e) { if (e.target.value) setDay(e.target.value); } }),
+    h('button', { class: 'btn small', type: 'button', 'aria-label': 'Next day', text: 'Later ›', disabled: k >= dayKey(new Date()), onclick: function () { setDay(addDays(state.day, 1)); } }),
+    h('button', { class: 'btn small', type: 'button', text: 'Today', disabled: k === dayKey(new Date()), onclick: function () { setDay(dayKey(new Date())); } }),
+    h('h2', { text: longDay(k) })));
+  if (!state.dayLoaded) { root.appendChild(h('div', { class: 'empty', text: 'Loading orders…' })); return; }
+  if (s.missing) root.appendChild(h('div', { class: 'banner', id: 'cost-warning', text: 'Profit is overstated: ' + s.missing + ' item' + (s.missing === 1 ? '' : 's') + ' sold had no cost set, so they count as RM0.00 cost. Set costs in Menu to fix future orders.' }));
+  root.appendChild(h('div', { class: 'tiles' }, tile('Profit', fmt(s.profit), 'hero', 'day-profit'), tile('Sales', fmt(s.sales), '', 'day-sales'), tile('Cost of items', fmt(s.cost), '', 'day-cost'), tile('Orders', String(s.count), '', 'day-count')));
+  root.appendChild(h('div', { class: 'split' }, tile('Cash · ' + s.cashCount + ' order' + (s.cashCount === 1 ? '' : 's'), fmt(s.cash), '', 'day-cash'), tile('QR · ' + s.qrCount + ' order' + (s.qrCount === 1 ? '' : 's'), fmt(s.qr), '', 'day-qr')));
+  if (!list.length) { root.appendChild(h('div', { class: 'empty', text: 'No orders saved on this day. Orders appear here as soon as you tap Save order in Sell.' })); return; }
+  var itemsPanel = h('div', { class: 'panel' }, h('h2', { text: 'Items sold' }), h('div', { class: 'scroll' }, h('table', null,
+    h('thead', null, h('tr', null, h('th', { text: 'Item' }), h('th', { class: 'r', text: 'Qty' }), h('th', { class: 'r', text: 'Sales' }), h('th', { class: 'r', text: 'Profit' }))),
+    h('tbody', null, s.items.length ? s.items.map(function (b) { var p = b.sales - b.cost; return h('tr', null, h('td', { text: b.name }), h('td', { class: 'r num', text: b.qty }), h('td', { class: 'r num', text: fmt(b.sales) }), h('td', { class: 'r num ' + (p < 0 ? 'neg' : 'pos'), text: fmt(p) + (b.missing ? ' *' : '') })); })
+      : h('tr', null, h('td', { colspan: '4', text: 'Every order on this day was cancelled.' }))))),
+    s.missing ? h('div', { class: 'hint', text: '* No cost set for this item, so its profit equals its sales.' }) : null);
+  var ordersPanel = h('div', { class: 'panel' }, h('h2', { text: 'Orders' }), h('div', { class: 'scroll' }, h('table', { id: 'orders-table' },
+    h('thead', null, h('tr', null, h('th', { text: 'Time' }), h('th', { text: 'Items' }), h('th', { text: 'Paid by' }), h('th', { class: 'r', text: 'Total' }), h('th', { text: '' }))),
+    h('tbody', null, list.map(function (o) {
+      return h('tr', { class: o.voided ? 'voided' : '', 'data-order': o.id }, h('td', { class: 'num', style: 'white-space:nowrap', text: timeOf(o.ts) }),
+        h('td', { text: o.items.map(function (l) { return l.qty + ' × ' + l.name; }).join(', ') }),
+        h('td', null, h('span', { class: 'pill' + (o.voided ? ' void' : ''), text: o.voided ? 'Cancelled' : (PAY[o.pay] || 'Cash') })),
+        h('td', { class: 'r num', text: fmt(o.total) }),
+        h('td', { class: 'r' }, h('button', { class: 'btn small' + (o.voided ? '' : ' danger'), type: 'button', text: o.voided ? 'Restore' : 'Cancel order', onclick: function () { setVoid(k, o.id, !o.voided); } })));
+    })))));
+  root.appendChild(h('div', { class: 'cols' }, itemsPanel, ordersPanel));
+}
+function menuForm() {
+  var f = state.editing, cats = [];
+  allItems(state.menu).forEach(function (it) { var c = it.cat || 'Other'; if (cats.indexOf(c) < 0) cats.push(c); });
+  function bind(key) { return function (e) { f[key] = e.target.value; }; }
+  return h('form', { class: 'panel', id: 'menu-form', onsubmit: function (e) { e.preventDefault(); saveMenuForm(); } },
+    h('h2', { text: f.id ? 'Edit item' : 'New item' }),
+    h('div', { class: 'form' },
+      h('div', { class: 'field' }, h('label', { class: 'label', for: 'f-name', text: 'Item name' }), h('input', { id: 'f-name', type: 'text', maxlength: '60', autocomplete: 'off', value: f.name, oninput: bind('name') })),
+      h('div', { class: 'field' }, h('label', { class: 'label', for: 'f-cat', text: 'Group' }), h('input', { id: 'f-cat', type: 'text', maxlength: '30', list: 'cat-list', autocomplete: 'off', value: f.cat, oninput: bind('cat') }),
+        h('datalist', { id: 'cat-list' }, cats.map(function (c) { return h('option', { value: c }); }))),
+      h('div', { class: 'field' }, h('label', { class: 'label', for: 'f-price', text: 'Selling price (RM)' }), h('input', { id: 'f-price', type: 'text', inputmode: 'decimal', autocomplete: 'off', value: f.price, oninput: bind('price') })),
+      h('div', { class: 'field' }, h('label', { class: 'label', for: 'f-cost', text: 'Cost to make (RM)' }), h('input', { id: 'f-cost', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: 'Not set', value: f.cost, oninput: bind('cost') }))),
+    h('div', { class: 'hint', text: 'Profit per item is the selling price minus the cost to make. Changing a price or cost affects new orders only.' }),
+    state.formErr ? h('div', { class: 'err', id: 'form-err', role: 'alert', text: state.formErr }) : null,
+    h('div', { class: 'rowbtns' }, h('button', { class: 'btn primary', type: 'submit', id: 'f-save', text: 'Save item' }), h('button', { class: 'btn', type: 'button', text: 'Close', onclick: function () { state.editing = null; state.formErr = ''; renderMenu(true); } })));
+}
+function renderMenu(force) {
+  var root = $('#view-menu');
+  if (!force && state.editing && $('#menu-form')) return; /* do not replace a form being typed into */
+  root.textContent = '';
+  var items = allItems(state.menu), wrap = h('div', { class: 'stack' });
+  if (state.editing) wrap.appendChild(menuForm());
+  else wrap.appendChild(h('div', null, h('button', { class: 'btn primary', type: 'button', id: 'add-item', disabled: !store, text: 'Add an item', onclick: function () { state.editing = { id: null, name: '', cat: '', price: '', cost: '', active: true }; state.formErr = ''; renderMenu(true); var n = $('#f-name'); if (n) n.focus(); } })));
+  if (!state.menuLoaded) wrap.appendChild(h('div', { class: 'empty', text: 'Loading the menu…' }));
+  else if (!items.length) wrap.appendChild(h('div', { class: 'empty', text: 'The menu is empty. Add each item you sell with its price and what it costs you to make.' }));
+  else wrap.appendChild(h('div', { class: 'panel' }, h('h2', { text: 'Menu items' }), h('div', { class: 'scroll' }, h('table', { id: 'menu-table' },
+    h('thead', null, h('tr', null, h('th', { text: 'Item' }), h('th', { text: 'Group' }), h('th', { class: 'r', text: 'Price' }), h('th', { class: 'r', text: 'Cost' }), h('th', { class: 'r', text: 'Profit each' }), h('th', { text: '' }))),
+    h('tbody', null, items.map(function (it) {
+      var off = it.active === false, p = it.cost == null ? null : it.price - it.cost;
+      return h('tr', { 'data-menu': it.id }, h('td', null, h('span', { text: it.name, style: off ? 'opacity:.5' : '' }), off ? h('span', { class: 'pill void', style: 'margin-left:8px', text: 'Hidden' }) : null),
+        h('td', { text: it.cat || 'Other' }), h('td', { class: 'r num', text: fmt(it.price | 0) }), h('td', { class: 'r num', text: it.cost == null ? 'Not set' : fmt(it.cost) }),
+        h('td', { class: 'r num ' + (p == null ? '' : p < 0 ? 'neg' : 'pos'), text: p == null ? '—' : fmt(p) }),
+        h('td', { class: 'r' }, h('div', { class: 'rowbtns', style: 'justify-content:flex-end' },
+          h('button', { class: 'btn small', type: 'button', text: 'Edit', onclick: function () { state.editing = { id: it.id, name: it.name, cat: it.cat || '', price: (it.price / 100).toFixed(2), cost: it.cost == null ? '' : (it.cost / 100).toFixed(2), active: it.active !== false }; state.formErr = ''; renderMenu(true); var n = $('#f-name'); if (n) n.focus(); } }),
+          h('button', { class: 'btn small', type: 'button', text: off ? 'Show' : 'Hide', onclick: function () { store.saveMenuItem(it.id, { active: off }).then(null, function () { toast('Change not saved. Check the internet connection.', { error: true }); }); } }))));
+    })))), h('div', { class: 'hint', text: 'Hidden items disappear from Sell but stay in past orders and exports.' })));
+  root.appendChild(wrap);
+}
+function renderExport() {
+  var root = $('#view-export'); root.textContent = '';
+  var now = new Date(), t = dayKey(now), monthStart = t.slice(0, 8) + '01', dow = (now.getDay() + 6) % 7;
+  function preset(label, from, to) { return h('button', { class: 'chip', type: 'button', 'aria-pressed': state.exFrom === from && state.exTo === to ? 'true' : 'false', text: label, onclick: function () { state.exFrom = from; state.exTo = to; state.exInfo = null; loadExport(); } }); }
+  var info = state.exInfo, wrap = h('div', { class: 'stack' },
+    h('div', { class: 'panel' }, h('h2', { text: 'Export to Excel' }),
+      h('div', { class: 'chips', style: 'margin:0' }, preset('Today', t, t), preset('This week', addDays(t, -dow), t), preset('This month', monthStart, t), preset('Last 30 days', addDays(t, -29), t)),
+      h('div', { class: 'form' },
+        h('div', { class: 'field' }, h('label', { class: 'label', for: 'ex-from', text: 'From' }), h('input', { id: 'ex-from', type: 'date', value: state.exFrom, max: t, onchange: function (e) { if (e.target.value) { state.exFrom = e.target.value; state.exInfo = null; loadExport(); } } })),
+        h('div', { class: 'field' }, h('label', { class: 'label', for: 'ex-to', text: 'To' }), h('input', { id: 'ex-to', type: 'date', value: state.exTo, max: t, onchange: function (e) { if (e.target.value) { state.exTo = e.target.value; state.exInfo = null; loadExport(); } } }))),
+      state.exErr ? h('div', { class: 'err', role: 'alert', text: state.exErr }) : null,
+      info ? h('div', { class: 'tiles', style: 'margin:0' }, tile('Orders', String(info.summary.count), '', 'ex-count'), tile('Sales', fmt(info.summary.sales), '', 'ex-sales'), tile('Profit', fmt(info.summary.profit), 'hero', 'ex-profit')) : null,
+      h('div', null, h('button', { class: 'btn primary', type: 'button', id: 'ex-go', disabled: state.exBusy || !store, text: state.exBusy ? 'Reading orders…' : 'Download Excel file', onclick: exportExcel })),
+      h('div', { class: 'hint', text: 'The file has four sheets: Daily summary, Orders, Items sold and By item. Cancelled orders are listed in Orders and Items sold but left out of the totals.' })));
+  if (store && store.exportAll) wrap.appendChild(h('div', { class: 'panel', id: 'backup-panel' }, h('h2', { text: 'Backup' }),
+    h('div', { class: 'hint', text: 'Every order is stored on this device only. Download a backup file often and keep it somewhere else, such as iCloud Drive or email. If this device is lost or its browser data is cleared, the backup is the only copy.' }),
+    h('div', { class: 'rowbtns' }, h('button', { class: 'btn primary', type: 'button', id: 'backup-go', text: 'Download backup file', onclick: downloadBackup }),
+      h('label', { class: 'btn', for: 'backup-file', style: 'display:inline-flex; align-items:center', text: 'Restore from a backup file' })),
+    h('input', { type: 'file', id: 'backup-file', accept: '.json,application/json', style: 'position:absolute; width:1px; height:1px; opacity:0', onchange: function (e) {
+      var f = e.target.files && e.target.files[0]; if (!f) return;
+      var rd = new FileReader(); rd.onload = function () { restoreBackup(String(rd.result)); }; rd.onerror = function () { toast('The file could not be read.', { error: true }); }; rd.readAsText(f);
+    } }),
+    h('div', { class: 'hint', text: 'Restoring adds the orders and menu from the file to what is already here. Nothing is deleted.' })));
+  root.appendChild(wrap);
+}
+/* ---------- dashboard ---------- */
+function expenseList(expenses, from, to) {
+  return Object.keys(expenses || {}).map(function (id) { return Object.assign({ id: id }, expenses[id]); })
+    .filter(function (e) { return !e.deleted && typeof e.amount === 'number' && e.date >= from && e.date <= to; })
+    .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : ((b.ts || 0) - (a.ts || 0)); });
+}
+function dashRange() { var t = dayKey(new Date()); if (state.dashPreset === 'month') return [t.slice(0, 8) + '01', t]; return [addDays(t, state.dashPreset === 'd30' ? -29 : -6), t]; }
+function dashStats(days, expenses, menu, from, to) {
+  var all = {}, daily = [], k = from, guard = 0;
+  while (k <= to && guard++ < 400) {
+    var s = summarize(days[k] || {}); daily.push({ day: k, sales: s.sales, count: s.count });
+    Object.keys(days[k] || {}).forEach(function (id) { all[k + '/' + id] = days[k][id]; });
+    k = addDays(k, 1);
+  }
+  var tot = summarize(all), cats = [], catMap = {};
+  function cat(name) { if (!catMap[name]) { catMap[name] = { name: name, sales: 0 }; cats.push(catMap[name]); } return catMap[name]; }
+  allItems(menu).forEach(function (it) { cat(it.cat || 'Other'); }); /* colour follows the group's place in the menu, not its rank */
+  orderList(all).forEach(function (o) { if (o.voided) return; o.items.forEach(function (l) { cat((menu[l.id] && menu[l.id].cat) || 'Other').sales += l.qty * l.price; }); });
+  var parts = [], other = 0, slot = 0;
+  cats.forEach(function (c) { if (c.name !== 'Other' && slot < 6) { slot++; if (c.sales > 0) parts.push({ name: c.name, sales: c.sales, color: 'var(--s' + slot + ')' }); } else other += c.sales; });
+  if (other > 0) parts.push({ name: 'Other', sales: other, color: 'var(--s-other)' });
+  var spent = 0, exps = expenseList(expenses, from, to); exps.forEach(function (e) { spent += e.amount; });
+  return { tot: tot, daily: daily, parts: parts, spent: spent, exps: exps, net: tot.sales - spent };
+}
+function sv(tag, attrs) {
+  var el = document.createElementNS('http://www.w3.org/2000/svg', tag), k, i;
+  if (attrs) for (k in attrs) { if (attrs[k] == null) continue; if (k === 'text') el.textContent = attrs[k]; else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), attrs[k]); else el.setAttribute(k, attrs[k]); }
+  for (i = 2; i < arguments.length; i++) if (arguments[i]) el.appendChild(arguments[i]);
+  return el;
+}
+function pickable(el, fn) { el.addEventListener('click', fn); el.addEventListener('pointerenter', fn); el.addEventListener('focus', fn); return el; }
+function donut(parts, total, onPick) {
+  var svg = sv('svg', { viewBox: '0 0 220 220', role: 'img', 'aria-label': 'Sales by menu group' }), a0 = -Math.PI / 2, R = 104, r = 64, c = 110;
+  function pt(rad, a) { return (c + rad * Math.cos(a)).toFixed(2) + ' ' + (c + rad * Math.sin(a)).toFixed(2); }
+  parts.forEach(function (p) {
+    var frac = p.sales / total, a1 = a0 + frac * Math.PI * 2, big = frac > 0.5 ? 1 : 0, d;
+    if (frac > 0.9999) d = 'M' + c + ' ' + (c - R) + ' A' + R + ' ' + R + ' 0 1 1 ' + (c - 0.01) + ' ' + (c - R) + ' Z M' + c + ' ' + (c - r) + ' A' + r + ' ' + r + ' 0 1 0 ' + (c + 0.01) + ' ' + (c - r) + ' Z';
+    else d = 'M' + pt(R, a0) + ' A' + R + ' ' + R + ' 0 ' + big + ' 1 ' + pt(R, a1) + ' L' + pt(r, a1) + ' A' + r + ' ' + r + ' 0 ' + big + ' 0 ' + pt(r, a0) + ' Z';
+    svg.appendChild(pickable(sv('path', { d: d, 'fill-rule': 'evenodd', class: 'mark', tabindex: '0', 'data-part': p.name, style: 'fill:' + p.color + '; stroke: var(--surface); stroke-width: 2' },
+      sv('title', { text: p.name + ': ' + fmt(p.sales) })), function () { onPick(p); }));
+    a0 = a1;
+  });
+  svg.appendChild(sv('text', { x: c, y: c - 6, 'text-anchor': 'middle', style: 'fill: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: 2px', text: 'SALES' }));
+  svg.appendChild(sv('text', { x: c, y: c + 22, 'text-anchor': 'middle', style: 'fill: var(--ink); font-size: 24px; font-family: var(--display)', text: fmt(total) }));
+  return svg;
+}
+function niceMax(v) { if (v <= 0) return 1; var p = Math.pow(10, Math.floor(Math.log(v) / Math.LN10)), m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; }
+function dayBars(daily, onPick) {
+  var W = 640, H = 230, L = 58, T = 12, B = 30, pw = W - L - 8, ph = H - T - B, max = 0, n = daily.length;
+  daily.forEach(function (d) { if (d.sales > max) max = d.sales; });
+  var top = niceMax(max / 100), svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Sales for each day' });
+  [0, 0.5, 1].forEach(function (f) {
+    var y = T + ph - f * ph, v = top * f;
+    svg.appendChild(sv('line', { x1: L, x2: W - 8, y1: y, y2: y, style: 'stroke: var(--' + (f === 0 ? 'muted' : 'grid') + '); stroke-width: 1' }));
+    svg.appendChild(sv('text', { x: L - 8, y: y + 4, 'text-anchor': 'end', text: 'RM' + (v % 1 ? v.toFixed(2) : v) }));
+  });
+  var slot = pw / n, bw = Math.max(3, Math.min(26, slot - 4)), step = Math.ceil(n / 8);
+  daily.forEach(function (d, i) {
+    var x = L + i * slot + (slot - bw) / 2, hgt = d.sales / (top * 100) * ph, base = T + ph, y = base - hgt, rr = Math.min(4, bw / 2, hgt);
+    if (hgt > 0) svg.appendChild(sv('path', { d: 'M' + x + ' ' + base + ' V' + (y + rr) + ' Q' + x + ' ' + y + ' ' + (x + rr) + ' ' + y + ' H' + (x + bw - rr) + ' Q' + (x + bw) + ' ' + y + ' ' + (x + bw) + ' ' + (y + rr) + ' V' + base + ' Z', style: 'fill: var(--primary-bg)' }));
+    var dt = parseDay(d.day);
+    if (i % step === 0) svg.appendChild(sv('text', { x: L + i * slot + slot / 2, y: H - 8, 'text-anchor': 'middle', text: dt.getDate() + (i === 0 || dt.getDate() === 1 ? ' ' + dt.toLocaleDateString('en-MY', { month: 'short' }) : '') }));
+    svg.appendChild(pickable(sv('rect', { x: L + i * slot, y: T, width: slot, height: ph + B, class: 'mark', tabindex: '0', 'data-day': d.day, style: 'fill: transparent' }, sv('title', { text: d.day + ': ' + fmt(d.sales) })), function () { onPick(d); }));
+  });
+  return svg;
+}
+function meter(label, value, max, cls, id) {
+  return h('div', { class: 'meter' }, h('div', { class: 'top' }, h('span', { text: label }), h('span', { class: 'num', id: id, text: value.text })),
+    h('div', { class: 'track' }, h('div', { class: 'fill' + (cls ? ' ' + cls : ''), style: 'width:' + (max > 0 ? Math.max(0, Math.min(100, value.n / max * 100)) : 0).toFixed(1) + '%' })));
+}
+function loadDash() {
+  if (!store) return Promise.resolve(false);
+  return Promise.all([store.listDays(), store.listExpenses()]).then(function (r) { state.dash = { days: r[0], expenses: r[1] }; state.dashErr = ''; if (state.view === 'dash') renderDash(); return true; },
+    function () { state.dashErr = 'Could not read the records. Check the internet connection and open this tab again.'; if (state.view === 'dash') renderDash(); return false; });
+}
+function addExpense() {
+  var f = state.exp, amount = toSen(f.amount), note = String(f.note || '').trim().slice(0, 80), t = dayKey(new Date());
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date || '') || f.date > t) { state.expErr = 'Choose the date the money was spent (today or earlier).'; renderDash(); return Promise.resolve(false); }
+  if (!note) { state.expErr = 'Say what the money was spent on, for example Prawns or Packaging.'; renderDash(); return Promise.resolve(false); }
+  if (amount == null || isNaN(amount) || amount <= 0) { state.expErr = 'Enter the amount spent in RM, for example 45 or 12.50.'; renderDash(); return Promise.resolve(false); }
+  state.expErr = '';
+  return store.saveExpense(newId(), { date: f.date, note: note, amount: amount, ts: Date.now() }).then(function () { state.exp = { date: f.date, note: '', amount: '' }; toast('Spending recorded: ' + note + ' ' + fmt(amount)); return loadDash(); },
+    function () { state.expErr = 'Not saved. Check the internet connection and tap Add again.'; renderDash(); return false; });
+}
+function setExpenseDeleted(id, del) {
+  return store.saveExpense(id, { deleted: del }).then(function () { if (del) toast('Spending entry removed.', { action: 'Undo', fn: function () { setExpenseDeleted(id, false); } }); return loadDash(); },
+    function () { toast('Change not saved. Check the internet connection.', { error: true }); return false; });
+}
+function renderDash() {
+  var root = $('#view-dash'); root.textContent = '';
+  function preset(key, label) { return h('button', { class: 'chip', type: 'button', 'data-preset': key, 'aria-pressed': state.dashPreset === key ? 'true' : 'false', text: label, onclick: function () { state.dashPreset = key; renderDash(); } }); }
+  var rg = dashRange();
+  root.appendChild(h('div', { class: 'dayhead' }, h('div', { class: 'chips', style: 'margin:0' }, preset('d7', 'Last 7 days'), preset('d30', 'Last 30 days'), preset('month', 'This month')),
+    h('span', { class: 'hint', text: longDay(rg[0]) + ' to ' + longDay(rg[1]) })));
+  if (state.dashErr) { root.appendChild(h('div', { class: 'err', role: 'alert', text: state.dashErr })); return; }
+  if (!state.dash) { root.appendChild(h('div', { class: 'empty', text: 'Loading the records…' })); return; }
+  var st = dashStats(state.dash.days, state.dash.expenses, state.menu, rg[0], rg[1]), tot = st.tot, net = st.net;
+  root.appendChild(h('div', { class: 'tiles' }, tile(net < 0 ? 'Loss' : 'Gain', fmt(Math.abs(net)), 'hero', 'dash-net'), tile('Sales', fmt(tot.sales), '', 'dash-sales'), tile('Money spent', fmt(st.spent), '', 'dash-spent'),
+    tile('Orders', String(tot.count), '', 'dash-count'), tile('Profit after item costs', fmt(tot.profit), '', 'dash-profit')));
+
+  /* money in vs money out */
+  var mx = Math.max(tot.sales, st.spent);
+  var verdict = net > 0 ? h('div', { class: 'verdict pos', id: 'dash-verdict', text: '▲ Gain of ' + fmt(net) }) : net < 0 ? h('div', { class: 'verdict neg', id: 'dash-verdict', text: '▼ Loss of ' + fmt(-net) }) : h('div', { class: 'verdict', id: 'dash-verdict', text: 'Break-even' });
+  var budget = h('div', { class: 'panel' }, h('h2', { text: 'Money spent vs sales' }),
+    h('div', { class: 'meters' }, meter('Sales (money in)', { n: tot.sales, text: fmt(tot.sales) }, mx, '', 'm-sales'), meter('Money spent (money out)', { n: st.spent, text: fmt(st.spent) }, mx, 'out', 'm-spent')),
+    verdict,
+    h('div', { class: 'hint', text: net < 0 ? 'You have spent more than you have sold in these dates. Stock bought now may sell later, so check a longer period too.' : 'Sales minus the money you logged as spent in these dates. It does not use the item costs from Menu.' }));
+
+  /* sales by group */
+  var pieRead = h('div', { class: 'readout num', id: 'pie-readout', 'aria-live': 'polite', text: st.parts.length ? 'Tap a slice to see its share.' : '' });
+  var pie = h('div', { class: 'panel' }, h('h2', { text: 'Sales by group' }));
+  if (!st.parts.length) pie.appendChild(h('div', { class: 'empty', text: 'No sales in these dates yet.' }));
+  else {
+    pie.appendChild(h('div', { class: 'donut' }, donut(st.parts, tot.sales, function (p) { pieRead.textContent = p.name + ': ' + fmt(p.sales) + ', ' + Math.round(p.sales / tot.sales * 100) + '% of sales'; }),
+      h('div', { class: 'legend', id: 'pie-legend' }, st.parts.map(function (p) { return h('div', { class: 'row' }, h('span', { class: 'sw', style: 'background:' + p.color }), h('span', { text: p.name }), h('span', { class: 'num', text: fmt(p.sales) }), h('span', { class: 'num hint', text: Math.round(p.sales / tot.sales * 100) + '%' })); }))));
+    pie.appendChild(pieRead);
+  }
+  root.appendChild(h('div', { class: 'dash2' }, budget, pie));
+
+  /* sales per day + best sellers */
+  var barRead = h('div', { class: 'readout num', id: 'bar-readout', 'aria-live': 'polite', text: 'Tap a day to see its sales.' });
+  var trend = h('div', { class: 'panel' }, h('h2', { text: 'Sales each day' }), h('div', { class: 'chart' }, dayBars(st.daily, function (d) { barRead.textContent = longDay(d.day) + ': ' + fmt(d.sales) + ' from ' + d.count + ' order' + (d.count === 1 ? '' : 's'); })), barRead);
+  var topItems = tot.items.slice(0, 6), best = h('div', { class: 'panel' }, h('h2', { text: 'Best sellers' }));
+  if (!topItems.length) best.appendChild(h('div', { class: 'empty', text: 'No sales in these dates yet.' }));
+  else best.appendChild(h('div', { class: 'meters', id: 'best-list' }, topItems.map(function (b) { return meter(b.name, { n: b.sales, text: b.qty + ' sold · ' + fmt(b.sales) }, topItems[0].sales, ''); })));
+  root.appendChild(h('div', { class: 'dash2' }, trend, best));
+
+  /* spending log */
+  var f = state.exp;
+  function bind(key) { return function (e) { f[key] = e.target.value; }; }
+  var log = h('div', { class: 'panel' }, h('h2', { text: 'Money spent (modal)' }),
+    h('form', { class: 'form', id: 'exp-form', onsubmit: function (e) { e.preventDefault(); addExpense(); } },
+      h('div', { class: 'field' }, h('label', { class: 'label', for: 'x-date', text: 'Date' }), h('input', { id: 'x-date', type: 'date', max: dayKey(new Date()), value: f.date, onchange: bind('date'), oninput: bind('date') })),
+      h('div', { class: 'field' }, h('label', { class: 'label', for: 'x-note', text: 'Spent on' }), h('input', { id: 'x-note', type: 'text', maxlength: '80', autocomplete: 'off', placeholder: 'Prawns, packaging, gas…', value: f.note, oninput: bind('note') })),
+      h('div', { class: 'field' }, h('label', { class: 'label', for: 'x-amount', text: 'Amount (RM)' }), h('input', { id: 'x-amount', type: 'text', inputmode: 'decimal', autocomplete: 'off', value: f.amount, oninput: bind('amount') })),
+      h('div', { class: 'field' }, h('button', { class: 'btn primary', type: 'submit', id: 'x-add', text: 'Add spending' }))),
+    state.expErr ? h('div', { class: 'err', id: 'x-err', role: 'alert', text: state.expErr }) : null);
+  if (!st.exps.length) log.appendChild(h('div', { class: 'empty', text: 'Nothing logged in these dates. Add what you spend on ingredients, packaging, gas and rent to see your gain or loss.' }));
+  else log.appendChild(h('div', { class: 'scroll' }, h('table', { id: 'exp-table' },
+    h('thead', null, h('tr', null, h('th', { text: 'Date' }), h('th', { text: 'Spent on' }), h('th', { class: 'r', text: 'Amount' }), h('th', { text: '' }))),
+    h('tbody', null, st.exps.map(function (e) { return h('tr', { 'data-exp': e.id }, h('td', { class: 'num', style: 'white-space:nowrap', text: e.date }), h('td', { text: e.note || '' }), h('td', { class: 'r num', text: fmt(e.amount) }),
+      h('td', { class: 'r' }, h('button', { class: 'btn small danger', type: 'button', text: 'Remove', onclick: function () { setExpenseDeleted(e.id, true); } }))); })))));
+  root.appendChild(log);
+}
+function render() { if (state.view === 'sell') renderSell(); else if (state.view === 'day') renderDay(); else if (state.view === 'menu') renderMenu(); else if (state.view === 'dash') { renderDash(); loadDash(); } else { renderExport(); if (!state.exInfo && !state.exBusy && store) loadExport(); } }
+
+/* ---------- boot ---------- */
+function start(s, dl) {
+  store = s; downloads = dl || null;
+  var standalone = !!window.__TILL_STANDALONE__, seeded = false;
+  if (store.kind === 'cloud') { setStatus('cloud', 'Saving to shared record'); $('#local-banner').hidden = true; }
+  else { setStatus('local', 'Saved on this device'); $('#local-banner').hidden = standalone; }
+  store.subscribeMenu(function (menu) {
+    var defaults = window.__TILL_DEFAULT_MENU__;
+    if (!seeded && store.kind === 'local' && defaults && !Object.keys(menu).length) { /* first run: load the starter menu */
+      seeded = true;
+      Promise.resolve().then(function () { return store.importAll({ menu: defaults, days: {} }); }).then(null, function () {});
+    }
+    state.menu = menu; state.menuLoaded = true; if (state.view === 'sell') renderSell(); else if (state.view === 'menu') renderMenu();
+  }, onDbError);
+  watchDay(); render();
+}
+function localBoot() {
+  var s = null;
+  try { if (window.indexedDB) s = IdbStore(); } catch (e) { s = null; }
+  if (!s) { start(LocalStore(), null); return; }
+  s.ready.then(function () { start(s, null); }, function () { start(LocalStore(), null); });
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(null, function () {}); } catch (e) {}
+}
+Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) { b.addEventListener('click', function () { setView(b.getAttribute('data-view')); }); });
+render();
+window.__till = { loadDash: loadDash, addExpense: addExpense, dashStats: dashStats, state: state, start: start, LocalStore: LocalStore, IdbStore: IdbStore, DbStore: DbStore, downloadBackup: downloadBackup, restoreBackup: restoreBackup, buildWorkbook: buildWorkbook, summarize: summarize, toSen: toSen, fmt: fmt, setView: setView, saveOrder: saveOrder, saveMenuForm: saveMenuForm, exportExcel: exportExcel, loadExport: loadExport, setVoid: setVoid, dayKey: dayKey };
+if (!window.__TILL_TEST__) {
+  var use = window.claude && typeof window.claude.use === 'function' ? window.claude.use.bind(window.claude) : null;
+  if (!use) localBoot();
+  else Promise.all([use('db'), use('downloads')]).then(function (r) { if (r[0]) start(DbStore(r[0]), r[1]); else { downloads = r[1] || null; localBoot(); } }, localBoot);
+  if (window.__TILL_STANDALONE__ && 'serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js').then(null, function () {}); } catch (e) {} }
+}
+})();
+</script>
+</body></html>

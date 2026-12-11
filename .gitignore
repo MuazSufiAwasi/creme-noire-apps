@@ -1,0 +1,5 @@
+tests/_work/
+__pycache__/
+*.pyc
+creme-noire-backup_*.json
+creme-noire-sales_*.xlsx
