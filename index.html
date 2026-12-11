@@ -356,7 +356,7 @@ var state = { view: 'sell', menu: {}, menuLoaded: false, cat: 'All', cart: {}, p
   extras: [], extraOpen: false, extraForm: { name: '', amount: '' }, extraErr: '', soldMode: false, orderDay: null, backOpen: false, anyOrders: false,
   day: today, dayOrders: {}, dayLoaded: false, voidAsk: null, cf: { day: null, float: '', counted: '' }, cfErr: '',
   editing: null, formErr: '', exFrom: today, exTo: today, exInfo: null, exBusy: false, exErr: '',
-  dashPreset: 'd7', dash: null, dashErr: '', exp: { date: today, cat: EXP_CATS[0], note: '', amount: '' }, expErr: '' };
+  dashPreset: 'd7', dashFrom: '', dashTo: '', dash: null, dashErr: '', exp: { date: today, cat: EXP_CATS[0], note: '', amount: '' }, expErr: '' };
 var store = null, downloads = null, unsubDay = null;
 try { var saved = JSON.parse(localStorage.getItem('cn-till-cart') || 'null'); if (saved && saved.cart) { state.cart = saved.cart; if (Array.isArray(saved.extras)) state.extras = saved.extras; } } catch (e) {}
 function persistCart() { try { localStorage.setItem('cn-till-cart', JSON.stringify({ cart: state.cart, extras: state.extras })); } catch (e) {} }
@@ -827,7 +827,7 @@ function expenseList(expenses, from, to) {
     .filter(function (e) { return !e.deleted && typeof e.amount === 'number' && e.date >= from && e.date <= to; })
     .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : ((b.ts || 0) - (a.ts || 0)); });
 }
-function dashRange() { var t = dayKey(new Date()); if (state.dashPreset === 'month') return [t.slice(0, 8) + '01', t]; return [addDays(t, state.dashPreset === 'd30' ? -29 : -6), t]; }
+function dashRange() { var t = dayKey(new Date()); if (state.dashPreset === 'custom') return [state.dashFrom, state.dashTo]; if (state.dashPreset === 'month') return [t.slice(0, 8) + '01', t]; return [addDays(t, state.dashPreset === 'd30' ? -29 : -6), t]; }
 function dashStats(days, expenses, menu, from, to) {
   var all = {}, daily = [], k = from, guard = 0;
   while (k <= to && guard++ < 400) {
@@ -891,7 +891,7 @@ function dayBars(daily, onPick) {
     svg.appendChild(sv('line', { x1: L, x2: W - 8, y1: y, y2: y, style: 'stroke: var(--' + (f === 0 ? 'muted' : 'grid') + '); stroke-width: 1' }));
     svg.appendChild(sv('text', { x: L - 8, y: y + 4, 'text-anchor': 'end', text: 'RM' + (v % 1 ? v.toFixed(2) : v) }));
   });
-  var slot = pw / n, bw = Math.max(3, Math.min(26, slot - 4)), step = Math.ceil(n / 8);
+  var slot = pw / n, bw = Math.max(1, Math.min(26, slot > 7 ? slot - 4 : slot * 0.7)), step = Math.ceil(n / 8);
   daily.forEach(function (d, i) {
     var x = L + i * slot + (slot - bw) / 2, hgt = d.sales / (top * 100) * ph, base = T + ph, y = base - hgt, rr = Math.min(4, bw / 2, hgt);
     if (hgt > 0) svg.appendChild(sv('path', { d: 'M' + x + ' ' + base + ' V' + (y + rr) + ' Q' + x + ' ' + y + ' ' + (x + rr) + ' ' + y + ' H' + (x + bw - rr) + ' Q' + (x + bw) + ' ' + y + ' ' + (x + bw) + ' ' + (y + rr) + ' V' + base + ' Z', style: 'fill: var(--primary-bg)' }));
@@ -926,9 +926,16 @@ function setExpenseDeleted(id, del) {
 function renderDash() {
   var root = $('#view-dash'); root.textContent = '';
   function preset(key, label) { return h('button', { class: 'chip', type: 'button', 'data-preset': key, 'aria-pressed': state.dashPreset === key ? 'true' : 'false', text: label, onclick: function () { state.dashPreset = key; renderDash(); } }); }
-  var rg = dashRange();
+  var rg = dashRange(), tmax = dayKey(new Date()), isDay = /^\d{4}-\d{2}-\d{2}$/;
+  /* choosing a date switches to a custom range; the quick buttons switch back */
+  function pick(i) { return function (e) { var v = e.target.value; if (!isDay.test(v)) return; var cur = dashRange(); cur[i] = v; state.dashFrom = cur[0]; state.dashTo = cur[1]; state.dashPreset = 'custom'; renderDash(); }; }
   root.appendChild(h('div', { class: 'dayhead' }, h('div', { class: 'chips', style: 'margin:0' }, preset('d7', 'Last 7 days'), preset('d30', 'Last 30 days'), preset('month', 'This month')),
-    h('span', { class: 'hint', text: longDay(rg[0]) + ' to ' + longDay(rg[1]) })));
+    h('label', { class: 'label', for: 'dash-from', style: 'margin:0', text: 'From' }), h('input', { type: 'date', id: 'dash-from', value: rg[0], max: tmax, onchange: pick(0) }),
+    h('label', { class: 'label', for: 'dash-to', style: 'margin:0', text: 'To' }), h('input', { type: 'date', id: 'dash-to', value: rg[1], max: tmax, onchange: pick(1) })));
+  var rangeErr = rg[0] > rg[1] ? 'The From date is after the To date. Choose an earlier From date or a later To date.'
+    : Math.round((parseDay(rg[1]) - parseDay(rg[0])) / 86400000) > 366 ? 'Choose dates no more than a year apart.' : '';
+  if (rangeErr) { root.appendChild(h('div', { class: 'err', id: 'dash-range-err', role: 'alert', text: rangeErr })); return; }
+  root.appendChild(h('div', { class: 'hint', id: 'dash-range', style: 'margin:0 0 12px', text: longDay(rg[0]) + ' to ' + longDay(rg[1]) }));
   if (state.dashErr) { root.appendChild(h('div', { class: 'err', role: 'alert', text: state.dashErr })); return; }
   if (!state.dash) { root.appendChild(h('div', { class: 'empty', text: 'Loading the records…' })); return; }
   var st = dashStats(state.dash.days, state.dash.expenses, state.menu, rg[0], rg[1]), tot = st.tot, net = st.net;

@@ -380,6 +380,24 @@
     var b25 = await T.loadExport();
     ok('a period with spending but no orders can still be exported', b25.orders === 0 && b25.spendCount === 1, [b25.orders, b25.spendCount]);
 
+    // 27. dashboard: filter by chosen dates
+    var s27 = T.LocalStore();
+    await s27.putOrder('2026-03-10', 'p1', { id: 'p1', ts: new Date(2026, 2, 10, 12).getTime(), items: [{ id: 'q', name: 'Old Roll', qty: 2, price: 1000, cost: 400, cat: 'Rolls' }], total: 2000, cost: 800, pay: 'cash', voided: false });
+    await s27.putOrder('2026-03-12', 'p2', { id: 'p2', ts: new Date(2026, 2, 12, 12).getTime(), items: [{ id: 'q', name: 'Old Roll', qty: 1, price: 1000, cost: 400, cat: 'Rolls' }], total: 1000, cost: 400, pay: 'qr', voided: false });
+    await s27.saveExpense('old', { date: '2026-03-10', cat: 'Packaging', note: 'Old boxes', amount: 500, ts: 2 });
+    T.start(s27, null); T.setView('dash'); await T.loadDash(); await tick();
+    ok('dashboard has From and To date fields set to the shown range', !!$('#dash-from') && $('#dash-to').value === tk, [$('#dash-from') && $('#dash-from').value]);
+    var setDate = function (sel, v) { var el = $(sel); el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); };
+    setDate('#dash-from', '2026-03-10'); setDate('#dash-to', '2026-03-10'); await tick();
+    ok('one chosen day shows only that day', txt('#dash-sales') === 'RM20.00' && txt('#dash-spent') === 'RM5.00', [txt('#dash-sales'), txt('#dash-spent')]);
+    ok('quick buttons are switched off for chosen dates', $$('#view-dash [data-preset][aria-pressed="true"]').length === 0);
+    setDate('#dash-to', '2026-03-12'); await tick();
+    ok('chosen range adds up both days', txt('#dash-sales') === 'RM30.00' && /10 March 2026 to .*12 March 2026/.test(txt('#dash-range')), [txt('#dash-sales'), txt('#dash-range')]);
+    setDate('#dash-from', '2026-03-20'); await tick();
+    ok('From after To is refused with a message', !!$('#dash-range-err') && !$('#dash-sales') && $('#dash-from').value === '2026-03-20');
+    $('#view-dash [data-preset="d7"]').click(); await tick();
+    ok('quick button returns to the last 7 days', $('#dash-to').value === tk && !$('#dash-range-err') && $('#view-dash [data-preset="d7"]').getAttribute('aria-pressed') === 'true');
+
     // 26. a failed write to device storage is reported
     var realSet = Storage.prototype.setItem; Storage.prototype.setItem = function () { throw new Error('full'); };
     var full = T.LocalStore(), refused = false;
