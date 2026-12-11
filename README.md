@@ -46,4 +46,6 @@ Always use the same home-screen icon. Safari and the home-screen app keep separa
 
 The starter menu loads only the first time the app opens on a device. After that, change prices in the app's Menu screen.
 
+To send a menu change to devices that already have a menu (a new poster, for example), add it to `MENU_PATCH` in `build.py` and raise `MENU_REV`. Each device applies it once, and skips any item whose price or name was changed by hand in the app.
+
 The Excel library, `xlsx.full.min.js`, is SheetJS Community Edition 0.18.5 (Apache-2.0).

@@ -76,6 +76,7 @@
 
     // 6. cancel and restore
     var qrRow = $$('#orders-table tbody tr').filter(function (r) { return /QR/.test(r.textContent); })[0];
+    ok('saved order row has a labelled bin button', /^Cancel order of RM/.test(qrRow.querySelector('button').getAttribute('aria-label')) && !!qrRow.querySelector('button svg'));
     qrRow.querySelector('button').click(); await tick();
     ok('cancel asks for a reason first (nothing cancelled yet)', $$('#orders-table [data-reason]').length === 4 && txt('#day-sales') === 'RM57.90', $$('#orders-table [data-reason]').length);
     $$('#orders-table [data-reason]').filter(function (b) { return b.textContent === 'Refund given'; })[0].click(); await tick(); await tick();
@@ -224,7 +225,25 @@
     T.start(T.LocalStore(), null); await tick(); await tick(); await tick();
     T.setView('sell');
     ok('starter menu seeded on empty device', $$('.item').length === 2 && !!itemBtn('Seed A'), $$('.item').length);
-    delete window.__TILL_DEFAULT_MENU__;
+    ok('first run records the menu revision', localStorage.getItem('cn-till-menu-rev') === '0');
+
+    // 19b. a published menu update reaches a device that already has a menu, once, without undoing hand edits
+    window.__TILL_DEFAULT_MENU__.c = { name: 'Seed C', price: 900, cost: null, cat: 'S', active: true, sort: 3 };
+    window.__TILL_MENU_REV__ = 5;
+    window.__TILL_MENU_PATCH__ = [{ id: 'a', was: { price: 500 }, now: { price: 450, name: 'Seed A2' } }, { id: 'b', was: { price: 999 }, now: { price: 100 } }, { id: 'c', add: true }];
+    var s19 = T.LocalStore(); T.start(s19, null);
+    for (var w19 = 0; w19 < 20 && localStorage.getItem('cn-till-menu-rev') !== '5'; w19++) await tick();
+    await tick(); await tick();
+    var m19 = T.state.menu;
+    ok('menu update changes an untouched item', m19.a.price === 450 && m19.a.name === 'Seed A2', m19.a);
+    ok('menu update leaves a hand-changed item alone', m19.b.price === 700, m19.b);
+    ok('menu update adds the new item', !!m19.c && m19.c.price === 900);
+    ok('menu update is recorded', localStorage.getItem('cn-till-menu-rev') === '5');
+    await s19.saveMenuItem('a', { name: 'Mine', price: 500, cost: null, cat: 'S', active: true, sort: 1 });
+    T.start(T.LocalStore(), null); await tick(); await tick(); await tick();
+    ok('menu update is not applied a second time', T.state.menu.a.name === 'Mine' && T.state.menu.a.price === 500, T.state.menu.a);
+    delete window.__TILL_DEFAULT_MENU__; delete window.__TILL_MENU_REV__; delete window.__TILL_MENU_PATCH__;
+    try { localStorage.removeItem('cn-till-menu-rev'); } catch (e) {}
 
     // 20. dashboard and spending log
     try { localStorage.removeItem('cn-till-v1'); } catch (e) {}
@@ -257,6 +276,7 @@
     ok('spending RM60 turns the period into a RM14.00 loss', txt('#dash-spent') === 'RM60.00' && txt('#dash-net') === 'RM14.00' && /Loss of RM14\.00/.test(txt('#dash-verdict')), [txt('#dash-spent'), txt('#dash-net'), txt('#dash-verdict')]);
     ok('tile is labelled Loss', /^Loss/.test($('#dash-net').parentNode.textContent));
     ok('spending entry listed', $$('#exp-table tbody tr').length === 1 && /Prawns/.test(txt('#exp-table')));
+    ok('spending row has a labelled bin button', /^Remove spending of RM60\.00 on Prawns$/.test($('#exp-table tbody button').getAttribute('aria-label')) && !!$('#exp-table tbody button svg'));
     $('#exp-table tbody button').click(); await tick(); await tick(); await tick();
     ok('removed spending no longer counts', txt('#dash-spent') === 'RM0.00', txt('#dash-spent'));
     $('#toast-host button').click(); await tick(); await tick(); await tick();

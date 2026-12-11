@@ -535,6 +535,21 @@ function watchDay() {
 }
 function setDay(k) { if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) return; state.day = k; watchDay(); renderDay(); }
 function onDbError() { setStatus('offline', 'Connection lost. Reload the page'); }
+/* Menu updates published with the app. Each one is applied once per device, and never over a price or name changed by hand. */
+function menuRev() { try { return parseInt(localStorage.getItem('cn-till-menu-rev'), 10) || 0; } catch (e) { return 0; } }
+function markMenuRev(n) { try { localStorage.setItem('cn-till-menu-rev', String(n)); } catch (e) {} }
+function applyMenuUpdate(menu, defaults, patches) {
+  var jobs = [];
+  patches.forEach(function (p) {
+    var it = menu[p.id], k;
+    if (p.add) { if (!it && defaults[p.id]) jobs.push(store.saveMenuItem(p.id, defaults[p.id])); return; }
+    if (!it) return;
+    for (k in p.was) if (it[k] !== p.was[k]) return;
+    var next = {}; for (k in it) next[k] = it[k]; for (k in p.now) next[k] = p.now[k];
+    jobs.push(store.saveMenuItem(p.id, next));
+  });
+  return Promise.all(jobs).then(function () { return jobs.length; });
+}
 function saveMenuForm() {
   var f = state.editing; if (!f || !store) return Promise.resolve(false);
   var name = String(f.name || '').trim().slice(0, 60), price = toSen(f.price), cost = toSen(f.cost), cat = String(f.cat || '').trim().slice(0, 30) || 'Other';
@@ -737,7 +752,7 @@ function renderDay() {
           : state.voidAsk === o.id ? h('div', { class: 'rowbtns', style: 'justify-content:flex-end' }, h('span', { class: 'hint', style: 'align-self:center', text: 'Why?' }),
               VOID_REASONS.map(function (r) { return h('button', { class: 'btn small danger', type: 'button', 'data-reason': r, text: r, onclick: function () { state.voidAsk = null; setVoid(k, o.id, true, r); } }); }),
               h('button', { class: 'btn small', type: 'button', text: 'Keep order', onclick: function () { state.voidAsk = null; renderDay(); } }))
-          : h('button', { class: 'btn small danger', type: 'button', text: 'Cancel order', onclick: function () { state.voidAsk = o.id; renderDay(); } })));
+          : h('button', { class: 'xrm', type: 'button', style: 'display:inline-flex', 'aria-label': 'Cancel order of ' + fmt(o.total) + ' at ' + timeOf(o.ts), title: 'Cancel this order', onclick: function () { state.voidAsk = o.id; renderDay(); } }, icon('trash'))));
     })))));
   root.appendChild(h('div', { class: 'cols' }, itemsPanel, ordersPanel));
 }
@@ -978,7 +993,7 @@ function renderDash() {
   else log.appendChild(h('div', { class: 'scroll' }, h('table', { id: 'exp-table' },
     h('thead', null, h('tr', null, h('th', { text: 'Date' }), h('th', { text: 'Type' }), h('th', { text: 'Spent on' }), h('th', { class: 'r', text: 'Amount' }), h('th', { text: '' }))),
     h('tbody', null, st.exps.map(function (e) { return h('tr', { 'data-exp': e.id }, h('td', { class: 'num', style: 'white-space:nowrap', text: e.date }), h('td', { text: e.cat || 'Other' }), h('td', { text: e.note || '' }), h('td', { class: 'r num', text: fmt(e.amount) }),
-      h('td', { class: 'r' }, h('button', { class: 'btn small danger', type: 'button', text: 'Remove', onclick: function () { setExpenseDeleted(e.id, true); } }))); })))));
+      h('td', { class: 'r' }, h('button', { class: 'xrm', type: 'button', style: 'display:inline-flex', 'aria-label': 'Remove spending of ' + fmt(e.amount) + (e.note ? ' on ' + e.note : ''), title: 'Remove this spending', onclick: function () { setExpenseDeleted(e.id, true); } }, icon('trash')))); })))));
   root.appendChild(log);
 }
 function render() { renderBackupBanner(); if (state.view === 'sell') renderSell(); else if (state.view === 'day') renderDay(); else if (state.view === 'menu') renderMenu(); else if (state.view === 'dash') { renderDash(); loadDash(); } else { renderExport(); if (!state.exInfo && !state.exBusy && store) loadExport(); } }
@@ -990,10 +1005,13 @@ function start(s, dl) {
   if (store.kind === 'cloud') { setStatus('cloud', 'Saving to shared record'); $('#local-banner').hidden = true; }
   else { setStatus('local', 'Saved on this device'); $('#local-banner').hidden = standalone; }
   store.subscribeMenu(function (menu) {
-    var defaults = window.__TILL_DEFAULT_MENU__;
+    var defaults = window.__TILL_DEFAULT_MENU__, rev = window.__TILL_MENU_REV__ | 0;
     if (!seeded && store.kind === 'local' && defaults && !Object.keys(menu).length) { /* first run: load the starter menu */
       seeded = true;
-      Promise.resolve().then(function () { return store.importAll({ menu: defaults, days: {} }); }).then(null, function () {});
+      Promise.resolve().then(function () { return store.importAll({ menu: defaults, days: {} }); }).then(function () { markMenuRev(rev); }, function () {});
+    } else if (!seeded && store.kind === 'local' && defaults && rev > menuRev()) { /* a newer menu was published: bring this device in line once */
+      seeded = true;
+      Promise.resolve().then(function () { return applyMenuUpdate(menu, defaults, window.__TILL_MENU_PATCH__ || []); }).then(function (n) { markMenuRev(rev); if (n) toast('Menu updated to the latest poster: ' + n + ' change' + (n === 1 ? '' : 's') + '. Check it in Menu.'); }, function () {});
     }
     state.menu = menu; state.menuLoaded = true; if (state.view === 'sell') renderSell(); else if (state.view === 'menu') renderMenu();
   }, onDbError);

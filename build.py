@@ -11,23 +11,27 @@ lib = root / "xlsx.full.min.js"  # the Excel library, served beside index.html
 if not lib.exists():
     urllib.request.urlretrieve("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js", lib)
 
-VERSION = "7"  # raise this when you publish a change, so iPads pick up the new files
+VERSION = "8"  # raise this when you publish a change, so iPads pick up the new files
 
 
-def item(name, cat, price_sen, sort):
+def item(name, cat, price_sen, sort, active=True):
     """Prices are in sen (RM9.00 = 900). Cost is left empty; set it in the app's Menu screen."""
-    return {"name": name, "cat": cat, "price": price_sen, "cost": None, "active": True, "sort": sort}
+    return {"name": name, "cat": cat, "price": price_sen, "cost": None, "active": active, "sort": sort}
 
 
 # Starter menu: loaded only the first time the app opens on a device with no menu.
 MENU = {
     "beef-classic": item("Beef Roll Classic", "Rolls", 900, 1),
     "beef-bolognese": item("Beef Roll Bolognese", "Rolls", 1200, 2),
-    "beef-bigmac": item("Beef Roll Bigmac", "Rolls", 1300, 3),
-    "sausage-classic": item("Sausage Roll Classic", "Rolls", 800, 4),
-    "prawn-classic": item("Prawn Roll Classic", "Rolls", 1200, 5),
+    "beef-bigmac": item("Beef Roll Big Mac", "Rolls", 1300, 3),
+    "sausage-classic": item("Sausage Roll Classic", "Rolls", 700, 4),
+    "prawn-classic": item("Shrimp Roll Classic", "Rolls", 1200, 5),
     "crab-classic": item("Crab Roll Classic", "Rolls", 700, 6),
-    "crab-mentai": item("Crab Roll Mentai", "Rolls", 1000, 7),
+    "crab-mentai": item("Crab Roll Mentai", "Rolls", 1000, 7, active=False),  # not on the 11 Dec 2026 poster: hidden, not deleted
+    "ckt-biasa": item("Char Kuey Teow Biasa", "Char Kuey Teow", 600, 7.1),
+    "ckt-kerang": item("Char Kuey Teow Kerang", "Char Kuey Teow", 800, 7.2),
+    "ckt-udang": item("Char Kuey Teow Udang", "Char Kuey Teow", 1000, 7.3),
+    "ckt-special": item("Char Kuey Teow Special", "Char Kuey Teow", 1200, 7.4),
     "cheesy-wedges": item("Cheesy Wedges", "Sides", 600, 8),
     "soup-garlic-bread": item("Mushroom Soup + Garlic Bread", "Sides", 800, 9),
     "teh-ais-regular": item("Creamy Teh Ais (Regular)", "Drinks", 300, 10),
@@ -38,6 +42,16 @@ MENU = {
     "cheese-sauce": item("Cheese Sauce", "Add-ons", 200, 15),
     "cream-cheese": item("Cream Cheese", "Add-ons", 200, 16),
 }
+# Menu changes for devices that already have a menu. Raise MENU_REV with every new set of changes.
+# "was" must still match on the device, so a price or name changed by hand in the app is never overwritten.
+MENU_REV = 2  # 2 = posters as of 11 Dec 2026
+MENU_PATCH = [
+    {"id": "sausage-classic", "was": {"price": 800}, "now": {"price": 700}},
+    {"id": "prawn-classic", "was": {"name": "Prawn Roll Classic"}, "now": {"name": "Shrimp Roll Classic"}},
+    {"id": "beef-bigmac", "was": {"name": "Beef Roll Bigmac"}, "now": {"name": "Beef Roll Big Mac"}},
+    {"id": "crab-mentai", "was": {"active": True, "price": 1000}, "now": {"active": False}},
+    {"id": "ckt-biasa", "add": True}, {"id": "ckt-kerang", "add": True}, {"id": "ckt-udang", "add": True}, {"id": "ckt-special", "add": True},
+]
 (root / "src" / "menu.json").write_text(json.dumps({"items": MENU}, ensure_ascii=False, indent=1), encoding="utf-8")
 
 page = (root / "src" / "till.html").read_text(encoding="utf-8")
@@ -52,7 +66,7 @@ head = (
     '<meta name="theme-color" content="#5E1220"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">'
     '<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}'
     'body{margin:0;font:14px system-ui}img{max-width:100%}[hidden]{display:none!important}</style>'
-    '<script>window.__TILL_STANDALONE__=true;window.__TILL_DEFAULT_MENU__=' + json.dumps(MENU, ensure_ascii=False) + ';</script>'
+    '<script>window.__TILL_STANDALONE__=true;window.__TILL_DEFAULT_MENU__=' + json.dumps(MENU, ensure_ascii=False) + ';window.__TILL_MENU_REV__=' + str(MENU_REV) + ';window.__TILL_MENU_PATCH__=' + json.dumps(MENU_PATCH) + ';</script>'
     '</head><body>'
 )
 (root / "index.html").write_text(head + page + "</body></html>", encoding="utf-8")
