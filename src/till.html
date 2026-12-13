@@ -105,7 +105,7 @@ h2 { font-family: var(--display); font-weight: 400; font-size: 30px; letter-spac
 
 /* Day */
 .dayhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
-.dayhead input[type="date"], .field input, .field select, #stock-table input { min-height: 48px; padding: 0 12px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); }
+.dayhead input[type="date"], .field input, .field select, .stockin { min-height: 48px; padding: 0 12px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 14px; }
 .tile { background: var(--surface); border: 2px solid var(--line); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
 .tile .v { font-family: var(--display); font-size: 40px; line-height: 1.05; }
@@ -154,6 +154,7 @@ tr.voided td:not(:last-child) { opacity: .5; text-decoration: line-through; }
 .stack { display: flex; flex-direction: column; gap: 16px; }
 .rowbtns { display: flex; gap: 8px; flex-wrap: wrap; }
 .item.out { opacity: .55; }
+.stockin { width: 96px; text-align: right; }
 .item .left { font-size: 13px; font-weight: 700; color: var(--muted); }
 .item .so { font-weight: 700; letter-spacing: 1px; text-transform: uppercase; font-size: 14px; color: var(--bad); }
 .banner .btn { margin-left: 12px; border-color: currentColor; color: inherit; }
@@ -176,8 +177,7 @@ tr.voided td:not(:last-child) { opacity: .5; text-decoration: line-through; }
       <button class="tab" role="tab" id="tab-sell" data-view="sell" aria-selected="true">Sell</button>
       <button class="tab" role="tab" id="tab-day" data-view="day" aria-selected="false">Daily profit</button>
       <button class="tab" role="tab" id="tab-dash" data-view="dash" aria-selected="false">Dashboard</button>
-      <button class="tab" role="tab" id="tab-stock" data-view="stock" aria-selected="false">Stock</button>
-      <button class="tab" role="tab" id="tab-menu" data-view="menu" aria-selected="false">Menu</button>
+      <button class="tab" role="tab" id="tab-menu" data-view="menu" aria-selected="false">Menu &amp; stock</button>
       <button class="tab" role="tab" id="tab-export" data-view="export" aria-selected="false">Export</button>
     </nav>
     <div class="status" id="status" data-mode="connecting"><span class="dot"></span><span id="status-text">Connecting</span></div>
@@ -189,7 +189,6 @@ tr.voided td:not(:last-child) { opacity: .5; text-decoration: line-through; }
     <section id="view-sell" aria-labelledby="tab-sell"></section>
     <section id="view-day" aria-labelledby="tab-day" hidden></section>
     <section id="view-dash" aria-labelledby="tab-dash" hidden></section>
-    <section id="view-stock" aria-labelledby="tab-stock" hidden></section>
     <section id="view-menu" aria-labelledby="tab-menu" hidden></section>
     <section id="view-export" aria-labelledby="tab-export" hidden></section>
   </main>
@@ -491,9 +490,8 @@ function toast(msg, opts) {
 /* ---------- actions ---------- */
 function setView(v) {
   state.view = v;
-  ['sell', 'day', 'dash', 'stock', 'menu', 'export'].forEach(function (n) { $('#view-' + n).hidden = n !== v; $('#tab-' + n).setAttribute('aria-selected', n === v ? 'true' : 'false'); });
-  if (v === 'menu') { state.editing = null; state.formErr = ''; }
-  if (v === 'stock') { state.stockForm = {}; state.stockErr = ''; }
+  ['sell', 'day', 'dash', 'menu', 'export'].forEach(function (n) { $('#view-' + n).hidden = n !== v; $('#tab-' + n).setAttribute('aria-selected', n === v ? 'true' : 'false'); });
+  if (v === 'menu') { state.editing = null; state.formErr = ''; state.stockForm = {}; state.stockErr = ''; }
   render();
 }
 function addToCart(id, n) {
@@ -573,7 +571,7 @@ function isOut(it) { return it.soldOut === today || stockLeft(it) === 0; }
 function moveStock(taken, sign) {
   var jobs = [];
   Object.keys(taken || {}).forEach(function (id) { var left = stockLeft(state.menu[id]); if (left == null) return; jobs.push([id, { stock: Math.max(0, left + sign * (taken[id] | 0)) }]); });
-  return saveItemsInTurn(jobs).then(null, function () { toast('The order was changed but the stock count was not. Check it in Stock.', { error: true }); });
+  return saveItemsInTurn(jobs).then(null, function () { toast('The order was changed but the stock count was not. Check it in Menu & stock.', { error: true }); });
 }
 function saveStock() {
   if (!store) return Promise.resolve(false);
@@ -584,31 +582,12 @@ function saveStock() {
     if (t === '') v = null; else if (/^\d{1,4}$/.test(t)) v = parseInt(t, 10); else { bad = bad || it.name; return; }
     if (v !== stockLeft(it)) jobs.push([it.id, { stock: v }]);
   });
-  if (bad) { state.stockErr = 'Enter a whole number for ' + bad + ', for example 20. Leave it empty to stop counting that item.'; renderStock(); return Promise.resolve(false); }
+  if (bad) { state.stockErr = 'Enter a whole number for ' + bad + ', for example 20. Leave it empty to stop counting that item.'; renderMenu(true); return Promise.resolve(false); }
   state.stockErr = '';
-  if (!jobs.length) { state.stockForm = {}; toast('Nothing to save. The stock is already as shown.'); renderStock(); return Promise.resolve(true); }
-  state.stockBusy = true; renderStock();
-  return saveItemsInTurn(jobs).then(function (n) { state.stockBusy = false; state.stockForm = {}; toast('Stock saved for ' + n + ' item' + (n === 1 ? '' : 's') + '.'); renderStock(); return true; },
-    function () { state.stockBusy = false; state.stockErr = 'Not saved. Check the internet connection and tap Submit again.'; renderStock(); return false; });
-}
-function renderStock() {
-  var root = $('#view-stock'); root.textContent = '';
-  var items = activeItems(state.menu), f = state.stockForm;
-  root.appendChild(h('div', { class: 'dayhead' }, h('h2', { text: 'Stock' })));
-  root.appendChild(h('div', { class: 'hint', style: 'margin:0 0 12px', text: 'Type how many of each item you have and tap Submit at the bottom. Every saved order takes its quantities off. At 0 the item shows as sold out in Sell until you add stock. Leave an item empty if you do not want it counted; it then shows “-”.' }));
-  if (state.stockErr) root.appendChild(h('div', { class: 'err', id: 'stock-err', role: 'alert', text: state.stockErr }));
-  if (!state.menuLoaded) { root.appendChild(h('div', { class: 'empty', text: 'Loading the menu…' })); return; }
-  if (!items.length) { root.appendChild(h('div', { class: 'empty', text: 'No items on the menu yet. Add them in Menu first.' })); return; }
-  root.appendChild(h('form', { class: 'panel', onsubmit: function (e) { e.preventDefault(); saveStock(); } }, h('div', { class: 'scroll' }, h('table', { id: 'stock-table' },
-    h('thead', null, h('tr', null, h('th', { text: 'Item' }), h('th', { text: 'Group' }), h('th', { text: 'Now' }), h('th', { class: 'r', text: 'Stock on hand' }))),
-    h('tbody', null, items.map(function (it) {
-      var left = stockLeft(it), val = it.id in f ? f[it.id] : (left == null ? '' : String(left));
-      return h('tr', { 'data-stock': it.id }, h('td', null, h('label', { for: 'stock-' + it.id, text: it.name })), h('td', { text: it.cat || 'Other' }),
-        h('td', null, left == null ? h('span', { class: 'hint', title: 'Not counted', text: '-' }) : left === 0 ? h('span', { class: 'pill void', text: 'Sold out' }) : h('span', { class: 'pill', text: left + ' left' })),
-        h('td', { class: 'r' }, h('input', { id: 'stock-' + it.id, type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: '4', placeholder: '-', 'aria-label': 'Stock on hand for ' + it.name + ', empty means not counted', style: 'width:140px; text-align:right', value: val, oninput: function (e) { f[it.id] = e.target.value; } })));
-    })))),
-    h('div', { class: 'rowbtns', style: 'justify-content:flex-end; margin-top:16px' },
-      h('button', { class: 'btn primary', type: 'submit', id: 'stock-save', disabled: state.stockBusy, style: 'min-width:160px', text: state.stockBusy ? 'Saving…' : 'Submit' }))));
+  if (!jobs.length) { state.stockForm = {}; toast('Nothing to save. The stock is already as shown.'); renderMenu(true); return Promise.resolve(true); }
+  state.stockBusy = true; renderMenu(true);
+  return saveItemsInTurn(jobs).then(function (n) { state.stockBusy = false; state.stockForm = {}; toast('Stock saved for ' + n + ' item' + (n === 1 ? '' : 's') + '.'); renderMenu(true); return true; },
+    function () { state.stockBusy = false; state.stockErr = 'Not saved. Check the internet connection and tap Submit again.'; renderMenu(true); return false; });
 }
 /* Menu updates published with the app. Each one is applied once per device, and never over a price or name changed by hand. */
 function menuRev() { try { return parseInt(localStorage.getItem('cn-till-menu-rev'), 10) || 0; } catch (e) { return 0; } }
@@ -717,7 +696,7 @@ function renderSell() {
       var q = state.cart[it.id] | 0, left = stockLeft(it), noStock = left === 0, out = isOut(it);
       return h('button', { class: 'item' + (q ? ' in' : '') + (out ? ' out' : ''), type: 'button', 'data-item': it.id, 'aria-label': it.name + ', ' + (out ? 'sold out' : fmt(it.price) + (left != null ? ', ' + left + ' left' : '')) + (q ? ', ' + q + ' in order' : ''), onclick: function () {
         if (state.soldMode) { store.saveMenuItem(it.id, { soldOut: out ? null : today }).then(null, function () { toast('Change not saved. Try again.', { error: true }); }); return; }
-        if (noStock && !state.orderDay) { toast(it.name + ' has no stock left. Add stock in the Stock tab.'); return; }
+        if (noStock && !state.orderDay) { toast(it.name + ' has no stock left. Add stock in Menu & stock.'); return; }
         if (it.soldOut === today) { toast(it.name + ' is marked sold out today. Use Mark sold out to put it back.'); return; }
         addToCart(it.id, 1);
       } },
@@ -858,17 +837,23 @@ function renderMenu(force) {
   else wrap.appendChild(h('div', null, h('button', { class: 'btn primary', type: 'button', id: 'add-item', disabled: !store, text: 'Add an item', onclick: function () { state.editing = { id: null, name: '', cat: '', price: '', cost: '', active: true }; state.formErr = ''; renderMenu(true); var n = $('#f-name'); if (n) n.focus(); } })));
   if (!state.menuLoaded) wrap.appendChild(h('div', { class: 'empty', text: 'Loading the menu…' }));
   else if (!items.length) wrap.appendChild(h('div', { class: 'empty', text: 'The menu is empty. Add each item you sell with its price and what it costs you to make.' }));
-  else wrap.appendChild(h('div', { class: 'panel' }, h('h2', { text: 'Menu items' }), h('div', { class: 'scroll' }, h('table', { id: 'menu-table' },
-    h('thead', null, h('tr', null, h('th', { text: 'Item' }), h('th', { text: 'Group' }), h('th', { class: 'r', text: 'Price' }), h('th', { class: 'r', text: 'Cost' }), h('th', { class: 'r', text: 'Profit each' }), h('th', { text: '' }))),
+  else wrap.appendChild(h('form', { class: 'panel', id: 'stock-form', onsubmit: function (e) { e.preventDefault(); saveStock(); } }, h('h2', { text: 'Menu items and stock' }),
+    h('div', { class: 'hint', text: 'Stock: type how many of each item you have and tap Submit at the bottom. Every saved order takes its quantities off, and at 0 the item shows as sold out in Sell until you add stock. Leave it empty (“-”) for items you do not count.' }),
+    state.stockErr ? h('div', { class: 'err', id: 'stock-err', role: 'alert', text: state.stockErr }) : null,
+    h('div', { class: 'scroll' }, h('table', { id: 'menu-table' },
+    h('thead', null, h('tr', null, h('th', { text: 'Item' }), h('th', { text: 'Group' }), h('th', { class: 'r', text: 'Price' }), h('th', { class: 'r', text: 'Cost' }), h('th', { class: 'r', text: 'Profit each' }), h('th', { class: 'r', text: 'Stock' }), h('th', { text: '' }))),
     h('tbody', null, items.map(function (it) {
-      var off = it.active === false, p = it.cost == null ? null : it.price - it.cost;
-      return h('tr', { 'data-menu': it.id }, h('td', null, h('span', { text: it.name, style: off ? 'opacity:.5' : '' }), off ? h('span', { class: 'pill void', style: 'margin-left:8px', text: 'Hidden' }) : null),
+      var off = it.active === false, p = it.cost == null ? null : it.price - it.cost, left = stockLeft(it), sf = state.stockForm;
+      return h('tr', { 'data-menu': it.id }, h('td', null, h('span', { text: it.name, style: off ? 'opacity:.5' : '' }), off ? h('span', { class: 'pill void', style: 'margin-left:8px', text: 'Hidden' }) : left === 0 ? h('span', { class: 'pill void', style: 'margin-left:8px', text: 'Sold out' }) : null),
         h('td', { text: it.cat || 'Other' }), h('td', { class: 'r num', text: fmt(it.price | 0) }), h('td', { class: 'r num', text: it.cost == null ? 'Not set' : fmt(it.cost) }),
         h('td', { class: 'r num ' + (p == null ? '' : p < 0 ? 'neg' : 'pos'), text: p == null ? '—' : fmt(p) }),
+        h('td', { class: 'r' }, off ? h('span', { class: 'hint', text: '-' }) : h('input', { id: 'stock-' + it.id, class: 'stockin', type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: '4', placeholder: '-', 'aria-label': 'Stock on hand for ' + it.name + ', empty means not counted', value: it.id in sf ? sf[it.id] : (left == null ? '' : String(left)), oninput: function (e) { sf[it.id] = e.target.value; } })),
         h('td', { class: 'r' }, h('div', { class: 'rowbtns', style: 'justify-content:flex-end' },
           h('button', { class: 'btn small', type: 'button', text: 'Edit', onclick: function () { state.editing = { id: it.id, name: it.name, cat: it.cat || '', price: (it.price / 100).toFixed(2), cost: it.cost == null ? '' : (it.cost / 100).toFixed(2), active: it.active !== false }; state.formErr = ''; renderMenu(true); var n = $('#f-name'); if (n) n.focus(); } }),
           h('button', { class: 'btn small', type: 'button', text: off ? 'Show' : 'Hide', onclick: function () { store.saveMenuItem(it.id, { active: off }).then(null, function () { toast('Change not saved. Check the internet connection.', { error: true }); }); } }))));
-    })))), h('div', { class: 'hint', text: 'Hidden items disappear from Sell but stay in past orders and exports.' })));
+    })))), h('div', { class: 'hint', text: 'Hidden items disappear from Sell but stay in past orders and exports.' }),
+    h('div', { class: 'rowbtns', style: 'justify-content:flex-end' },
+      h('button', { class: 'btn primary', type: 'submit', id: 'stock-save', disabled: state.stockBusy || !store, style: 'min-width:160px', text: state.stockBusy ? 'Saving…' : 'Submit' }))));
   root.appendChild(wrap);
 }
 function renderExport() {
@@ -1084,7 +1069,7 @@ function renderDash() {
       h('td', { class: 'r' }, h('button', { class: 'xrm', type: 'button', style: 'display:inline-flex', 'aria-label': 'Remove spending of ' + fmt(e.amount) + (e.note ? ' on ' + e.note : ''), title: 'Remove this spending', onclick: function () { setExpenseDeleted(e.id, true); } }, icon('trash')))); })))));
   root.appendChild(log);
 }
-function render() { renderBackupBanner(); if (state.view === 'sell') renderSell(); else if (state.view === 'day') renderDay(); else if (state.view === 'menu') renderMenu(); else if (state.view === 'stock') renderStock(); else if (state.view === 'dash') { renderDash(); loadDash(); } else { renderExport(); if (!state.exInfo && !state.exBusy && store) loadExport(); } }
+function render() { renderBackupBanner(); if (state.view === 'sell') renderSell(); else if (state.view === 'day') renderDay(); else if (state.view === 'menu') renderMenu(); else if (state.view === 'dash') { renderDash(); loadDash(); } else { renderExport(); if (!state.exInfo && !state.exBusy && store) loadExport(); } }
 
 /* ---------- boot ---------- */
 function start(s, dl) {
@@ -1101,7 +1086,7 @@ function start(s, dl) {
       seeded = true;
       Promise.resolve().then(function () { return applyMenuUpdate(menu, defaults, window.__TILL_MENU_PATCH__ || []); }).then(function (n) { markMenuRev(rev); if (n) toast('Menu updated to the latest poster: ' + n + ' change' + (n === 1 ? '' : 's') + '. Check it in Menu.'); }, function () {});
     }
-    state.menu = menu; state.menuLoaded = true; if (state.view === 'sell') renderSell(); else if (state.view === 'menu') renderMenu(); else if (state.view === 'stock' && !Object.keys(state.stockForm).length) renderStock();
+    state.menu = menu; state.menuLoaded = true; if (state.view === 'sell') renderSell(); else if (state.view === 'menu') renderMenu();
   }, onDbError);
   state.anyOrders = false;
   if (store.exportAll) store.listDays().then(function (d) { state.anyOrders = Object.keys(d).some(function (k) { return orderList(d[k]).length > 0; }); renderBackupBanner(); }, function () {});
