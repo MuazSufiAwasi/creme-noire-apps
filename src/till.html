@@ -103,7 +103,7 @@ h2 { font-family: var(--display); font-weight: 400; font-size: 30px; letter-spac
 
 /* Day */
 .dayhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
-.dayhead input[type="date"], .field input, .field select { min-height: 48px; padding: 0 12px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); }
+.dayhead input[type="date"], .field input, .field select, #stock-table input { min-height: 48px; padding: 0 12px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 14px; }
 .tile { background: var(--surface); border: 2px solid var(--line); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
 .tile .v { font-family: var(--display); font-size: 40px; line-height: 1.05; }
@@ -152,6 +152,7 @@ tr.voided td:not(:last-child) { opacity: .5; text-decoration: line-through; }
 .stack { display: flex; flex-direction: column; gap: 16px; }
 .rowbtns { display: flex; gap: 8px; flex-wrap: wrap; }
 .item.out { opacity: .55; }
+.item .left { font-size: 13px; font-weight: 700; color: var(--muted); }
 .item .so { font-weight: 700; letter-spacing: 1px; text-transform: uppercase; font-size: 14px; color: var(--bad); }
 .banner .btn { margin-left: 12px; border-color: currentColor; color: inherit; }
 .note { background: var(--warn-bg); color: var(--warn-fg); border-radius: 10px; padding: 8px 12px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
@@ -173,6 +174,7 @@ tr.voided td:not(:last-child) { opacity: .5; text-decoration: line-through; }
       <button class="tab" role="tab" id="tab-sell" data-view="sell" aria-selected="true">Sell</button>
       <button class="tab" role="tab" id="tab-day" data-view="day" aria-selected="false">Daily profit</button>
       <button class="tab" role="tab" id="tab-dash" data-view="dash" aria-selected="false">Dashboard</button>
+      <button class="tab" role="tab" id="tab-stock" data-view="stock" aria-selected="false">Stock</button>
       <button class="tab" role="tab" id="tab-menu" data-view="menu" aria-selected="false">Menu</button>
       <button class="tab" role="tab" id="tab-export" data-view="export" aria-selected="false">Export</button>
     </nav>
@@ -184,6 +186,7 @@ tr.voided td:not(:last-child) { opacity: .5; text-decoration: line-through; }
     <section id="view-sell" aria-labelledby="tab-sell"></section>
     <section id="view-day" aria-labelledby="tab-day" hidden></section>
     <section id="view-dash" aria-labelledby="tab-dash" hidden></section>
+    <section id="view-stock" aria-labelledby="tab-stock" hidden></section>
     <section id="view-menu" aria-labelledby="tab-menu" hidden></section>
     <section id="view-export" aria-labelledby="tab-export" hidden></section>
   </main>
@@ -306,19 +309,22 @@ function IdbStore() {
     tx.onerror = tx.onabort = function () { rej(tx.error || new Error('read failed')); };
   }); });
   function notify() { subs.slice().forEach(function (f) { f(); }); }
+  /* writes run one after another: two saves started together would otherwise each start from the same copy and the later one would undo the earlier */
+  var queue = ready.then(null, function () {});
+  function serial(fn) { var r = queue.then(function () { return ready; }).then(fn); queue = r.then(null, function () {}); return r; }
   function sub(f) { subs.push(f); ready.then(f); return function () { subs = subs.filter(function (x) { return x !== f; }); }; }
   return {
     kind: 'local', ready: ready,
     subscribeMenu: function (cb) { return sub(function () { cb(clone(mem.menu)); }); },
     subscribeDay: function (k, cb) { return sub(function () { cb(clone(mem.days[k] || {})); }); },
-    saveMenuItem: function (id, item) { return ready.then(function () { var next = clone(mem.menu); next[id] = Object.assign({}, next[id], item); return putMany([['menu', next]]).then(function () { mem.menu = next; notify(); }); }); },
-    putOrder: function (k, id, order) { return ready.then(function () { var day = clone(mem.days[k] || {}); day[id] = clone(order); return putMany([['day:' + k, day]]).then(function () { mem.days[k] = day; notify(); }); }); },
-    patchOrder: function (k, id, patch) { return ready.then(function () { if (!mem.days[k] || !mem.days[k][id]) return Promise.reject({ code: 'invalid_argument' }); var day = clone(mem.days[k]); Object.assign(day[id], patch); return putMany([['day:' + k, day]]).then(function () { mem.days[k] = day; notify(); }); }); },
+    saveMenuItem: function (id, item) { return serial(function () { var next = clone(mem.menu); next[id] = Object.assign({}, next[id], item); return putMany([['menu', next]]).then(function () { mem.menu = next; notify(); }); }); },
+    putOrder: function (k, id, order) { return serial(function () { var day = clone(mem.days[k] || {}); day[id] = clone(order); return putMany([['day:' + k, day]]).then(function () { mem.days[k] = day; notify(); }); }); },
+    patchOrder: function (k, id, patch) { return serial(function () { if (!mem.days[k] || !mem.days[k][id]) return Promise.reject({ code: 'invalid_argument' }); var day = clone(mem.days[k]); Object.assign(day[id], patch); return putMany([['day:' + k, day]]).then(function () { mem.days[k] = day; notify(); }); }); },
     listDays: function () { return ready.then(function () { return clone(mem.days); }); },
     listExpenses: function () { return ready.then(function () { return clone(mem.expenses); }); },
-    saveExpense: function (id, e) { return ready.then(function () { var next = clone(mem.expenses); next[id] = Object.assign({}, next[id], e); return putMany([['expenses', next]]).then(function () { mem.expenses = next; }); }); },
+    saveExpense: function (id, e) { return serial(function () { var next = clone(mem.expenses); next[id] = Object.assign({}, next[id], e); return putMany([['expenses', next]]).then(function () { mem.expenses = next; }); }); },
     exportAll: function () { return ready.then(function () { return clone(mem); }); },
-    importAll: function (data) { return ready.then(function () {
+    importAll: function (data) { return serial(function () {
       var next = clone(mem), n = mergeBackup(next, data), pairs = [['menu', next.menu], ['expenses', next.expenses]];
       Object.keys(next.days).forEach(function (k) { pairs.push(['day:' + k, next.days[k]]); });
       return putMany(pairs).then(function () { mem = next; notify(); return n; });
@@ -356,7 +362,7 @@ var state = { view: 'sell', menu: {}, menuLoaded: false, cat: 'All', cart: {}, p
   extras: [], extraOpen: false, extraForm: { name: '', amount: '' }, extraErr: '', soldMode: false, orderDay: null, backOpen: false, anyOrders: false,
   day: today, dayOrders: {}, dayLoaded: false, voidAsk: null, cf: { day: null, float: '', counted: '' }, cfErr: '',
   editing: null, formErr: '', exFrom: today, exTo: today, exInfo: null, exBusy: false, exErr: '',
-  dashPreset: 'd7', dashFrom: '', dashTo: '', dash: null, dashErr: '', exp: { date: today, cat: EXP_CATS[0], note: '', amount: '' }, expErr: '' };
+  stockForm: {}, stockErr: '', stockBusy: false, dashPreset: 'd7', dashFrom: '', dashTo: '', dash: null, dashErr: '', exp: { date: today, cat: EXP_CATS[0], note: '', amount: '' }, expErr: '' };
 var store = null, downloads = null, unsubDay = null;
 try { var saved = JSON.parse(localStorage.getItem('cn-till-cart') || 'null'); if (saved && saved.cart) { state.cart = saved.cart; if (Array.isArray(saved.extras)) state.extras = saved.extras; } } catch (e) {}
 function persistCart() { try { localStorage.setItem('cn-till-cart', JSON.stringify({ cart: state.cart, extras: state.extras })); } catch (e) {} }
@@ -474,12 +480,14 @@ function toast(msg, opts) {
 /* ---------- actions ---------- */
 function setView(v) {
   state.view = v;
-  ['sell', 'day', 'dash', 'menu', 'export'].forEach(function (n) { $('#view-' + n).hidden = n !== v; $('#tab-' + n).setAttribute('aria-selected', n === v ? 'true' : 'false'); });
+  ['sell', 'day', 'dash', 'stock', 'menu', 'export'].forEach(function (n) { $('#view-' + n).hidden = n !== v; $('#tab-' + n).setAttribute('aria-selected', n === v ? 'true' : 'false'); });
   if (v === 'menu') { state.editing = null; state.formErr = ''; }
+  if (v === 'stock') { state.stockForm = {}; state.stockErr = ''; }
   render();
 }
 function addToCart(id, n) {
-  var q = (state.cart[id] | 0) + n;
+  var q = (state.cart[id] | 0) + n, left = state.orderDay ? null : stockLeft(state.menu[id]);
+  if (n > 0 && left != null && q > left) { toast('Only ' + left + ' ' + ((state.menu[id] || {}).name || 'of this item') + ' left in stock.'); q = left; }
   if (q <= 0) delete state.cart[id]; else state.cart[id] = Math.min(q, 999);
   state.tendered = null; state.tenderText = ''; state.tenderBad = false; persistCart(); renderSell();
 }
@@ -502,10 +510,15 @@ function saveOrder() {
   if (late) { var d = parseDay(state.orderDay); d.setHours(now.getHours(), now.getMinutes(), now.getSeconds()); key = state.orderDay; ts = d.getTime(); }
   var order = buildOrder(state.orderId, lines, state.pay, state.tendered, ts);
   if (late) order.backdated = true; /* entered after the day it belongs to */
+  else { /* what this order takes from stock, kept on the order so a cancel can give it back */
+    var taken = {}; lines.forEach(function (l) { if (!l.extra && stockLeft(state.menu[l.id]) != null) taken[l.id] = l.qty; });
+    if (Object.keys(taken).length) order.stockTaken = taken;
+  }
   state.saving = true; renderSell();
   return store.putOrder(key, order.id, order).then(function () {
     state.saving = false; state.anyOrders = true; clearCart(); renderSell(); renderBackupBanner();
-    toast('Order saved' + (late ? ' to ' + longDay(key) : '') + ' · ' + fmt(order.total) + ' · ' + PAY[order.pay], { action: 'Undo', fn: function () { setVoid(key, order.id, true, 'Undone at the till'); } });
+    if (order.stockTaken) moveStock(order.stockTaken, -1);
+    toast('Order saved' + (late ? ' to ' + longDay(key) : '') + ' · ' + fmt(order.total) + ' · ' + PAY[order.pay], { action: 'Undo', fn: function () { setVoid(key, order.id, true, 'Undone at the till', order); } });
     return true;
   }, function () {
     state.saving = false; renderSell();
@@ -513,9 +526,11 @@ function saveOrder() {
     return false;
   });
 }
-function setVoid(key, id, v, reason) {
+function setVoid(key, id, v, reason, ord) {
   if (!store) return Promise.resolve(false);
-  return store.patchOrder(key, id, { voided: v, voidReason: v ? String(reason || '') : '' }).then(function () { toast(v ? 'Order cancelled. It no longer counts in the totals.' : 'Order restored.'); return true; },
+  return store.patchOrder(key, id, { voided: v, voidReason: v ? String(reason || '') : '' }).then(function () {
+    if (ord && ord.stockTaken && key === dayKey(new Date())) moveStock(ord.stockTaken, v ? 1 : -1); /* stock is today's count, so older orders leave it alone */
+    toast(v ? 'Order cancelled. It no longer counts in the totals.' : 'Order restored.'); return true; },
     function () { toast('Change not saved. Check the internet connection and try again.', { error: true }); return false; });
 }
 function saveCount() {
@@ -535,6 +550,55 @@ function watchDay() {
 }
 function setDay(k) { if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) return; state.day = k; watchDay(); renderDay(); }
 function onDbError() { setStatus('offline', 'Connection lost. Reload the page'); }
+/* Saves several menu changes one after another and resolves with how many were saved. */
+function saveItemsInTurn(jobs) {
+  return jobs.reduce(function (chain, j) { return chain.then(function () { return store.saveMenuItem(j[0], j[1]); }); }, Promise.resolve()).then(function () { return jobs.length; });
+}
+/* ---------- stock ---------- */
+/* An item is counted when its stock is a number. Each saved order takes its quantities off; at 0 the item shows as sold out. */
+function stockLeft(it) { return it && typeof it.stock === 'number' ? it.stock : null; }
+function isOut(it) { return it.soldOut === today || stockLeft(it) === 0; }
+/* give back (sign +1) or take again (sign -1) what an order took; only for an order of today */
+function moveStock(taken, sign) {
+  var jobs = [];
+  Object.keys(taken || {}).forEach(function (id) { var left = stockLeft(state.menu[id]); if (left == null) return; jobs.push([id, { stock: Math.max(0, left + sign * (taken[id] | 0)) }]); });
+  return saveItemsInTurn(jobs).then(null, function () { toast('The order was changed but the stock count was not. Check it in Stock.', { error: true }); });
+}
+function saveStock() {
+  if (!store) return Promise.resolve(false);
+  var jobs = [], bad = null;
+  activeItems(state.menu).forEach(function (it) {
+    if (!(it.id in state.stockForm)) return;
+    var t = String(state.stockForm[it.id]).trim(), v;
+    if (t === '') v = null; else if (/^\d{1,4}$/.test(t)) v = parseInt(t, 10); else { bad = bad || it.name; return; }
+    if (v !== stockLeft(it)) jobs.push([it.id, { stock: v }]);
+  });
+  if (bad) { state.stockErr = 'Enter a whole number for ' + bad + ', for example 20. Leave it empty to stop counting that item.'; renderStock(); return Promise.resolve(false); }
+  state.stockErr = '';
+  if (!jobs.length) { state.stockForm = {}; toast('Nothing to save. The stock is already as shown.'); renderStock(); return Promise.resolve(true); }
+  state.stockBusy = true; renderStock();
+  return saveItemsInTurn(jobs).then(function (n) { state.stockBusy = false; state.stockForm = {}; toast('Stock saved for ' + n + ' item' + (n === 1 ? '' : 's') + '.'); renderStock(); return true; },
+    function () { state.stockBusy = false; state.stockErr = 'Not saved. Check the internet connection and tap Save again.'; renderStock(); return false; });
+}
+function renderStock() {
+  var root = $('#view-stock'); root.textContent = '';
+  var items = activeItems(state.menu), f = state.stockForm;
+  root.appendChild(h('div', { class: 'dayhead', style: 'justify-content:space-between' }, h('h2', { text: 'Stock' }),
+    h('button', { class: 'btn primary', type: 'button', id: 'stock-save', 'aria-label': 'Save stock', title: 'Save stock', disabled: state.stockBusy || !items.length, style: 'display:inline-flex; align-items:center; gap:8px', onclick: saveStock }, icon('save'), h('span', { text: state.stockBusy ? 'Saving…' : 'Save' }))));
+  root.appendChild(h('div', { class: 'hint', style: 'margin:0 0 12px', text: 'Type how many of each item you have and tap Save. Every saved order takes its quantities off. At 0 the item shows as sold out in Sell until you add stock. Leave an item empty if you do not want it counted.' }));
+  if (state.stockErr) root.appendChild(h('div', { class: 'err', id: 'stock-err', role: 'alert', text: state.stockErr }));
+  if (!state.menuLoaded) { root.appendChild(h('div', { class: 'empty', text: 'Loading the menu…' })); return; }
+  if (!items.length) { root.appendChild(h('div', { class: 'empty', text: 'No items on the menu yet. Add them in Menu first.' })); return; }
+  root.appendChild(h('form', { class: 'panel', onsubmit: function (e) { e.preventDefault(); saveStock(); } }, h('div', { class: 'scroll' }, h('table', { id: 'stock-table' },
+    h('thead', null, h('tr', null, h('th', { text: 'Item' }), h('th', { text: 'Group' }), h('th', { text: 'Now' }), h('th', { class: 'r', text: 'Stock on hand' }))),
+    h('tbody', null, items.map(function (it) {
+      var left = stockLeft(it), val = it.id in f ? f[it.id] : (left == null ? '' : String(left));
+      return h('tr', { 'data-stock': it.id }, h('td', null, h('label', { for: 'stock-' + it.id, text: it.name })), h('td', { text: it.cat || 'Other' }),
+        h('td', null, left == null ? h('span', { class: 'hint', text: 'Not counted' }) : left === 0 ? h('span', { class: 'pill void', text: 'Sold out' }) : h('span', { class: 'pill', text: left + ' left' })),
+        h('td', { class: 'r' }, h('input', { id: 'stock-' + it.id, type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: '4', placeholder: 'Not counted', style: 'width:140px; text-align:right', value: val, oninput: function (e) { f[it.id] = e.target.value; } })));
+    })))),
+    h('button', { type: 'submit', hidden: true, text: 'Save' })));
+}
 /* Menu updates published with the app. Each one is applied once per device, and never over a price or name changed by hand. */
 function menuRev() { try { return parseInt(localStorage.getItem('cn-till-menu-rev'), 10) || 0; } catch (e) { return 0; } }
 function markMenuRev(n) { try { localStorage.setItem('cn-till-menu-rev', String(n)); } catch (e) {} }
@@ -542,13 +606,12 @@ function applyMenuUpdate(menu, defaults, patches) {
   var jobs = [];
   patches.forEach(function (p) {
     var it = menu[p.id], k;
-    if (p.add) { if (!it && defaults[p.id]) jobs.push(store.saveMenuItem(p.id, defaults[p.id])); return; }
+    if (p.add) { if (!it && defaults[p.id]) jobs.push([p.id, defaults[p.id]]); return; }
     if (!it) return;
     for (k in p.was) if (it[k] !== p.was[k]) return;
-    var next = {}; for (k in it) next[k] = it[k]; for (k in p.now) next[k] = p.now[k];
-    jobs.push(store.saveMenuItem(p.id, next));
+    jobs.push([p.id, p.now]);
   });
-  return Promise.all(jobs).then(function () { return jobs.length; });
+  return saveItemsInTurn(jobs);
 }
 function saveMenuForm() {
   var f = state.editing; if (!f || !store) return Promise.resolve(false);
@@ -622,7 +685,7 @@ function icon(kind) {
   var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('width', '24'); svg.setAttribute('height', '24'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none');
   svg.setAttribute('stroke', 'currentColor'); svg.setAttribute('stroke-width', '2'); svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round'); svg.setAttribute('aria-hidden', 'true');
-  var d = kind === 'trash' ? 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6' : kind === 'cash' ? 'M3 7h18v10H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM6 10v4M18 10v4' :'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18h2M18 18h2v2h-2z';
+  var d = kind === 'save' ? 'M5 3h11l3 3v15H5zM8 3v6h7V3M8 21v-7h8v7' : kind === 'trash' ? 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6' : kind === 'cash' ? 'M3 7h18v10H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM6 10v4M18 10v4' :'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18h2M18 18h2v2h-2z';
   var p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d); svg.appendChild(p); return svg;
 }
 function renderSell() {
@@ -638,13 +701,14 @@ function renderSell() {
       h('button', { class: 'chip', type: 'button', id: 'soldout-mode', 'aria-pressed': state.soldMode ? 'true' : 'false', text: state.soldMode ? 'Done marking' : 'Mark sold out', onclick: function () { state.soldMode = !state.soldMode; renderSell(); } })));
     if (state.soldMode) left.appendChild(h('div', { class: 'note', style: 'margin-bottom:12px', text: 'Tap an item to mark it sold out for today. Tap it again to put it back. It returns by itself tomorrow.' }));
     left.appendChild(h('div', { class: 'grid' }, items.filter(function (it) { return state.cat === 'All' || (it.cat || 'Other') === state.cat; }).map(function (it) {
-      var q = state.cart[it.id] | 0, out = it.soldOut === today;
-      return h('button', { class: 'item' + (q ? ' in' : '') + (out ? ' out' : ''), type: 'button', 'data-item': it.id, 'aria-label': it.name + ', ' + (out ? 'sold out' : fmt(it.price)) + (q ? ', ' + q + ' in order' : ''), onclick: function () {
+      var q = state.cart[it.id] | 0, left = stockLeft(it), noStock = left === 0, out = isOut(it);
+      return h('button', { class: 'item' + (q ? ' in' : '') + (out ? ' out' : ''), type: 'button', 'data-item': it.id, 'aria-label': it.name + ', ' + (out ? 'sold out' : fmt(it.price) + (left != null ? ', ' + left + ' left' : '')) + (q ? ', ' + q + ' in order' : ''), onclick: function () {
         if (state.soldMode) { store.saveMenuItem(it.id, { soldOut: out ? null : today }).then(null, function () { toast('Change not saved. Try again.', { error: true }); }); return; }
-        if (out) { toast(it.name + ' is marked sold out today. Use Mark sold out to put it back.'); return; }
+        if (noStock && !state.orderDay) { toast(it.name + ' has no stock left. Add stock in the Stock tab.'); return; }
+        if (it.soldOut === today) { toast(it.name + ' is marked sold out today. Use Mark sold out to put it back.'); return; }
         addToCart(it.id, 1);
       } },
-        h('span', { class: 'n', text: it.name }), out ? h('span', { class: 'so', text: 'Sold out' }) : h('span', { class: 'p num', text: fmt(it.price) }), q ? h('span', { class: 'badge num', text: q }) : null);
+        h('span', { class: 'n', text: it.name }), out ? h('span', { class: 'so', text: 'Sold out' }) : h('span', { class: 'p num', text: fmt(it.price) }), !out && left != null ? h('span', { class: 'left num', text: left + ' left' }) : null, q ? h('span', { class: 'badge num', text: q }) : null);
     })));
   }
   var lines = allLines(), total = 0;
@@ -748,9 +812,9 @@ function renderDay() {
         h('td', null, h('span', { class: 'pill' + (o.voided ? ' void' : ''), text: o.voided ? 'Cancelled' : (PAY[o.pay] || 'Cash') }),
           o.voided && o.voidReason ? h('div', { class: 'hint', text: o.voidReason }) : null, o.backdated ? h('div', { class: 'hint', text: 'Entered later' }) : null),
         h('td', { class: 'r num', text: fmt(o.total) }),
-        h('td', { class: 'r' }, o.voided ? h('button', { class: 'btn small', type: 'button', text: 'Restore', onclick: function () { setVoid(k, o.id, false); } })
+        h('td', { class: 'r' }, o.voided ? h('button', { class: 'btn small', type: 'button', text: 'Restore', onclick: function () { setVoid(k, o.id, false, '', o); } })
           : state.voidAsk === o.id ? h('div', { class: 'rowbtns', style: 'justify-content:flex-end' }, h('span', { class: 'hint', style: 'align-self:center', text: 'Why?' }),
-              VOID_REASONS.map(function (r) { return h('button', { class: 'btn small danger', type: 'button', 'data-reason': r, text: r, onclick: function () { state.voidAsk = null; setVoid(k, o.id, true, r); } }); }),
+              VOID_REASONS.map(function (r) { return h('button', { class: 'btn small danger', type: 'button', 'data-reason': r, text: r, onclick: function () { state.voidAsk = null; setVoid(k, o.id, true, r, o); } }); }),
               h('button', { class: 'btn small', type: 'button', text: 'Keep order', onclick: function () { state.voidAsk = null; renderDay(); } }))
           : h('button', { class: 'xrm', type: 'button', style: 'display:inline-flex', 'aria-label': 'Cancel order of ' + fmt(o.total) + ' at ' + timeOf(o.ts), title: 'Cancel this order', onclick: function () { state.voidAsk = o.id; renderDay(); } }, icon('trash'))));
     })))));
@@ -1003,7 +1067,7 @@ function renderDash() {
       h('td', { class: 'r' }, h('button', { class: 'xrm', type: 'button', style: 'display:inline-flex', 'aria-label': 'Remove spending of ' + fmt(e.amount) + (e.note ? ' on ' + e.note : ''), title: 'Remove this spending', onclick: function () { setExpenseDeleted(e.id, true); } }, icon('trash')))); })))));
   root.appendChild(log);
 }
-function render() { renderBackupBanner(); if (state.view === 'sell') renderSell(); else if (state.view === 'day') renderDay(); else if (state.view === 'menu') renderMenu(); else if (state.view === 'dash') { renderDash(); loadDash(); } else { renderExport(); if (!state.exInfo && !state.exBusy && store) loadExport(); } }
+function render() { renderBackupBanner(); if (state.view === 'sell') renderSell(); else if (state.view === 'day') renderDay(); else if (state.view === 'menu') renderMenu(); else if (state.view === 'stock') renderStock(); else if (state.view === 'dash') { renderDash(); loadDash(); } else { renderExport(); if (!state.exInfo && !state.exBusy && store) loadExport(); } }
 
 /* ---------- boot ---------- */
 function start(s, dl) {
@@ -1020,7 +1084,7 @@ function start(s, dl) {
       seeded = true;
       Promise.resolve().then(function () { return applyMenuUpdate(menu, defaults, window.__TILL_MENU_PATCH__ || []); }).then(function (n) { markMenuRev(rev); if (n) toast('Menu updated to the latest poster: ' + n + ' change' + (n === 1 ? '' : 's') + '. Check it in Menu.'); }, function () {});
     }
-    state.menu = menu; state.menuLoaded = true; if (state.view === 'sell') renderSell(); else if (state.view === 'menu') renderMenu();
+    state.menu = menu; state.menuLoaded = true; if (state.view === 'sell') renderSell(); else if (state.view === 'menu') renderMenu(); else if (state.view === 'stock' && !Object.keys(state.stockForm).length) renderStock();
   }, onDbError);
   state.anyOrders = false;
   if (store.exportAll) store.listDays().then(function (d) { state.anyOrders = Object.keys(d).some(function (k) { return orderList(d[k]).length > 0; }); renderBackupBanner(); }, function () {});
@@ -1038,7 +1102,7 @@ render();
 document.addEventListener('visibilitychange', function () { if (!document.hidden) rollDay(); });
 window.addEventListener('focus', rollDay);
 setInterval(rollDay, 60000);
-window.__till = { rollDay: rollDay, setToday: function (k) { today = k; }, renderBackupBanner: renderBackupBanner, addExtra: addExtra, saveCount: saveCount, loadDash: loadDash, addExpense: addExpense, dashStats: dashStats, state: state, start: start, LocalStore: LocalStore, IdbStore: IdbStore, DbStore: DbStore, downloadBackup: downloadBackup, restoreBackup: restoreBackup, buildWorkbook: buildWorkbook, summarize: summarize, toSen: toSen, fmt: fmt, setView: setView, saveOrder: saveOrder, saveMenuForm: saveMenuForm, exportExcel: exportExcel, loadExport: loadExport, setVoid: setVoid, dayKey: dayKey };
+window.__till = { rollDay: rollDay, setToday: function (k) { today = k; }, renderBackupBanner: renderBackupBanner, addExtra: addExtra, saveCount: saveCount, saveStock: saveStock, loadDash: loadDash, addExpense: addExpense, dashStats: dashStats, state: state, start: start, LocalStore: LocalStore, IdbStore: IdbStore, DbStore: DbStore, downloadBackup: downloadBackup, restoreBackup: restoreBackup, buildWorkbook: buildWorkbook, summarize: summarize, toSen: toSen, fmt: fmt, setView: setView, saveOrder: saveOrder, saveMenuForm: saveMenuForm, exportExcel: exportExcel, loadExport: loadExport, setVoid: setVoid, dayKey: dayKey };
 if (!window.__TILL_TEST__) {
   var use = window.claude && typeof window.claude.use === 'function' ? window.claude.use.bind(window.claude) : null;
   if (!use) localBoot();

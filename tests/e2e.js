@@ -398,6 +398,53 @@
     $('#view-dash [data-preset="d7"]').click(); await tick();
     ok('quick button returns to the last 7 days', $('#dash-to').value === tk && !$('#dash-range-err') && $('#view-dash [data-preset="d7"]').getAttribute('aria-pressed') === 'true');
 
+    // 28. stock: entered in the Stock tab, counted down by orders, sold out at 0
+    try { localStorage.removeItem('cn-till-v1'); localStorage.removeItem('cn-till-cart'); } catch (e) {}
+    var s28 = T.LocalStore();
+    await s28.saveMenuItem('r1', { name: 'Stock Roll', cat: 'Rolls', price: 1000, cost: 400, active: true, sort: 1 });
+    await s28.saveMenuItem('r2', { name: 'Free Tea', cat: 'Drinks', price: 300, cost: 100, active: true, sort: 2 });
+    T.start(s28, null); T.state.orderDay = null; T.state.cart = {}; T.state.extras = []; T.setView('stock'); await tick();
+    ok('stock tab lists the items with a save icon button', $$('#stock-table tbody tr').length === 2 && !!$('#stock-save svg') && $('#stock-save').getAttribute('aria-label') === 'Save stock');
+    type('#stock-r1', 'abc'); $('#stock-save').click(); await tick();
+    ok('stock that is not a whole number is refused and kept on screen', !!$('#stock-err') && $('#stock-r1').value === 'abc');
+    type('#stock-r1', '3'); $('#stock-save').click(); await tick(); await tick(); await tick();
+    ok('stock saved and shown', T.state.menu.r1.stock === 3 && /3 left/.test(txt('#stock-table')) && /Not counted/.test(txt('#stock-table')) && !$('#stock-err'), txt('#stock-table'));
+    T.setView('sell'); await tick();
+    ok('sell shows how many are left', /3 left/.test(itemBtn('Stock Roll').textContent) && !/left/.test(itemBtn('Free Tea').textContent));
+    itemBtn('Stock Roll').click(); itemBtn('Stock Roll').click(); itemBtn('Stock Roll').click(); itemBtn('Stock Roll').click();
+    ok('cannot put more in an order than the stock', T.state.cart.r1 === 3, T.state.cart.r1);
+    $('[aria-label="One less Stock Roll"]').click(); itemBtn('Free Tea').click(); $('[data-pay="qr"]').click(); $('#save-order').click();
+    for (var w28 = 0; w28 < 20 && T.state.menu.r1.stock !== 1; w28++) await tick();
+    ok('saving an order takes its quantity off the stock', T.state.menu.r1.stock === 1 && T.state.menu.r2.stock == null, T.state.menu.r1.stock);
+    itemBtn('Stock Roll').click(); $('[data-pay="qr"]').click(); $('#save-order').click();
+    for (w28 = 0; w28 < 20 && T.state.menu.r1.stock !== 0; w28++) await tick();
+    await tick();
+    ok('item is marked sold out by itself at 0', T.state.menu.r1.stock === 0 && /Sold out/.test(itemBtn('Stock Roll').textContent), itemBtn('Stock Roll').textContent);
+    itemBtn('Stock Roll').click();
+    ok('a sold-out item cannot be added', !T.state.cart.r1);
+    $('#toast-host button') && 0;
+    T.setView('day'); await tick(); await tick();
+    var row28 = $$('#orders-table tbody tr').filter(function (r) { return /2 × Stock Roll/.test(r.textContent); })[0];
+    row28.querySelector('button').click(); await tick();
+    $$('#orders-table [data-reason]')[0].click();
+    for (w28 = 0; w28 < 20 && T.state.menu.r1.stock !== 2; w28++) await tick();
+    ok('cancelling an order from today gives its stock back', T.state.menu.r1.stock === 2, T.state.menu.r1.stock);
+    await tick(); await tick();
+    $$('#orders-table tbody tr.voided')[0].querySelector('button').click();
+    for (w28 = 0; w28 < 20 && T.state.menu.r1.stock !== 0; w28++) await tick();
+    ok('restoring the order takes the stock again', T.state.menu.r1.stock === 0, T.state.menu.r1.stock);
+    T.setView('stock'); await tick();
+    ok('stock tab shows sold out', /Sold out/.test(txt('#stock-table')));
+    type('#stock-r1', ''); $('#stock-save').click(); await tick(); await tick(); await tick();
+    T.setView('sell'); await tick();
+    ok('emptying the stock stops counting and puts the item back on sale', T.state.menu.r1.stock == null && !/Sold out|left/.test(itemBtn('Stock Roll').textContent), itemBtn('Stock Roll').textContent);
+
+    // 29. the on-device database keeps every change when several are saved together
+    var idb29 = T.IdbStore(); await idb29.ready;
+    await Promise.all([idb29.saveMenuItem('z1', { name: 'Z1', price: 100 }), idb29.saveMenuItem('z2', { name: 'Z2', price: 200 }), idb29.saveMenuItem('z3', { name: 'Z3', price: 300 })]);
+    var m29 = (await idb29.exportAll()).menu;
+    ok('three menu saves started together are all kept', !!m29.z1 && !!m29.z2 && !!m29.z3, Object.keys(m29));
+
     // 26. a failed write to device storage is reported
     var realSet = Storage.prototype.setItem; Storage.prototype.setItem = function () { throw new Error('full'); };
     var full = T.LocalStore(), refused = false;

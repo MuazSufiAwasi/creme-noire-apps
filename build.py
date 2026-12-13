@@ -11,7 +11,7 @@ lib = root / "xlsx.full.min.js"  # the Excel library, served beside index.html
 if not lib.exists():
     urllib.request.urlretrieve("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js", lib)
 
-VERSION = "9"  # raise this when you publish a change, so iPads pick up the new files
+VERSION = "10"  # raise this when you publish a change, so iPads pick up the new files
 
 
 def item(name, cat, price_sen, sort, active=True):
@@ -44,7 +44,7 @@ MENU = {
 }
 # Menu changes for devices that already have a menu. Raise MENU_REV with every new set of changes.
 # "was" must still match on the device, so a price or name changed by hand in the app is never overwritten.
-MENU_REV = 2  # 2 = posters as of 11 Dec 2026
+MENU_REV = 3  # 2 = posters as of 11 Dec 2026; 3 = the same changes again, because version 8 could save only one of them
 MENU_PATCH = [
     {"id": "sausage-classic", "was": {"price": 800}, "now": {"price": 700}},
     {"id": "prawn-classic", "was": {"name": "Prawn Roll Classic"}, "now": {"name": "Shrimp Roll Classic"}},
