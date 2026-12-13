@@ -474,6 +474,74 @@
     $('#stock-save').click(); await tick(); await tick(); await tick();
     ok('Submit saves the stock without touching the open item form', T.state.menu.r2.stock === 7 && T.state.menu.r1.price === 1000, T.state.menu.r2);
 
+    // 32. online backup, against a stand-in for Firebase
+    var wipe32 = function () { ['cn-till-v1', 'cn-till-cart', 'cn-till-cloud', 'cn-till-cloud-dirty', 'cn-till-cloud-ok', 'cn-till-backup-at'].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} }); };
+    var realFetch = window.fetch, fake = { docs: {}, tokenOk: true, down: false, calls: 0 };
+    var reply = function (status, body) { return Promise.resolve(new Response(JSON.stringify(body), { status: status, headers: { 'Content-Type': 'application/json' } })); };
+    window.fetch = function (url, opts) {
+      url = String(url); opts = opts || {};
+      if (url.indexOf('googleapis.com') < 0) return realFetch.apply(window, arguments);
+      fake.calls++;
+      if (fake.down) return Promise.reject(new TypeError('offline'));
+      if (url.indexOf('accounts:signInWithPassword') > 0) { var b = JSON.parse(opts.body); return b.password === 'right' ? reply(200, { localId: 'u1', idToken: 'tok', refreshToken: 'ref', expiresIn: '0' }) : reply(400, { error: { message: 'INVALID_LOGIN_CREDENTIALS' } }); }
+      if (url.indexOf('securetoken') > 0) return fake.tokenOk ? reply(200, { id_token: 'tok', refresh_token: 'ref', expires_in: '3600' }) : reply(400, { error: { message: 'TOKEN_EXPIRED' } });
+      if ((opts.headers || {}).Authorization !== 'Bearer tok') return reply(401, {});
+      var path = decodeURIComponent(url.split('/documents/')[1].split('?')[0]), key = path.split('/')[3];
+      if (path.indexOf('tills/u1/docs') !== 0) return reply(403, {});
+      if (!key) return reply(200, { documents: Object.keys(fake.docs).map(function (k) { return { name: 'x/tills/u1/docs/' + k, fields: { json: { stringValue: fake.docs[k] } } }; }) });
+      if (opts.method === 'PATCH') { fake.docs[key] = JSON.parse(opts.body).fields.json.stringValue; return reply(200, {}); }
+      return fake.docs[key] ? reply(200, { fields: { json: { stringValue: fake.docs[key] } } }) : reply(404, {});
+    };
+    var online = function (key) { return JSON.parse(fake.docs[key] || '{}'); };
+    wipe32();
+    T.start(T.LocalStore(), null); T.setView('export'); await tick(); await tick();
+    ok('online backup says it is not set up when there is no Firebase project', !!$('#cloud-off') && !$('#cloud-email'));
+    window.__TILL_FIREBASE__ = { apiKey: 'k', projectId: 'p' };
+    T.start(T.LocalStore(), null);
+    await T.store().saveMenuItem('c1', { name: 'Cloud Roll', cat: 'Rolls', price: 1000, cost: 400, active: true, sort: 1 });
+    await T.store().putOrder(tk, 'a1', { id: 'a1', ts: Date.now(), items: [{ id: 'c1', name: 'Cloud Roll', qty: 1, price: 1000, cost: 400 }], total: 1000, cost: 400, pay: 'cash', voided: false });
+    T.setView('export'); await tick(); await tick();
+    ok('sign-in form is shown, and nothing is sent before signing in', !!$('#cloud-email') && !!$('#cloud-pass') && fake.calls === 0, fake.calls);
+    ok('wrong password is refused with a clear message', (await T.cloud.signIn('owner@example.com', 'wrong')) === false && /not right/.test(txt('#cloud-err')) && !localStorage.getItem('cn-till-cloud'));
+    ok('sign-in works', (await T.cloud.signIn('owner@example.com', 'right')) === true && /owner@example\.com/.test(txt('#cloud-who')), txt('#cloud-panel'));
+    ok('everything already on the device is copied online at sign-in', !!online('day_' + tk).a1 && !!online('menu').c1 && T.cloud.state.dirty && Object.keys(T.cloud.state.dirty).length === 0, Object.keys(fake.docs));
+    ok('status shows the backup is done, and the file reminder steps aside', /Backed up online/.test(txt('#status-text')) && $('#backup-banner').hidden === true, txt('#status-text'));
+    await T.store().putOrder(tk, 'a2', { id: 'a2', ts: Date.now(), items: [{ id: 'c1', name: 'Cloud Roll', qty: 2, price: 1000, cost: 400 }], total: 2000, cost: 800, pay: 'qr', voided: false });
+    ok('a new order is queued for the online backup', Object.keys(T.cloud.state.dirty).join() === 'day_' + tk && /Waiting/.test(txt('#status-text')), txt('#status-text'));
+    ok('the queued order is copied online', (await T.cloud.flush()) === true && !!online('day_' + tk).a2 && !!online('day_' + tk).a1);
+    await T.store().patchOrder(tk, 'a2', { voided: true, voidReason: 'Refund given' }); await T.cloud.flush();
+    ok('a cancelled order is cancelled online too', online('day_' + tk).a2.voided === true);
+    await T.store().saveExpense('e32', { date: tk, cat: 'Packaging', note: 'Boxes', amount: 900, ts: 1 }); await T.cloud.flush();
+    ok('spending is copied online', online('expenses').e32.amount === 900);
+    fake.down = true;
+    await T.store().putOrder(tk, 'a3', { id: 'a3', ts: Date.now(), items: [{ id: 'c1', name: 'Cloud Roll', qty: 1, price: 1000, cost: 400 }], total: 1000, cost: 400, pay: 'cash', voided: false });
+    ok('with no internet the order stays queued', (await T.cloud.flush()) === false && !online('day_' + tk).a3 && Object.keys(T.cloud.state.dirty).length === 1 && /Waiting/.test(txt('#status-text')), txt('#status-text'));
+    fake.down = false;
+    ok('it is copied once the internet is back', (await T.cloud.flush()) === true && !!online('day_' + tk).a3);
+    var d32 = online('day_' + tk); d32.other = { id: 'other', ts: Date.now() - 5, items: [{ id: 'c1', name: 'Cloud Roll', qty: 3, price: 1000, cost: 400 }], total: 3000, cost: 1200, pay: 'qr', voided: false }; fake.docs['day_' + tk] = JSON.stringify(d32);
+    await T.store().putOrder(tk, 'a4', { id: 'a4', ts: Date.now(), items: [{ id: 'c1', name: 'Cloud Roll', qty: 1, price: 1000, cost: 400 }], total: 1000, cost: 400, pay: 'cash', voided: false }); await T.cloud.flush();
+    var loc32 = (await T.store().exportAll()).days[tk];
+    ok('an order from another device is kept online and read in here', !!online('day_' + tk).other && !!online('day_' + tk).a4 && !!loc32.other, Object.keys(loc32));
+    fake.tokenOk = false; T.cloud.state.token = null;
+    await T.store().putOrder(tk, 'a5', { id: 'a5', ts: Date.now(), items: [], total: 0, cost: 0, pay: 'cash', voided: false });
+    ok('a rejected sign-in is reported and the order stays queued', (await T.cloud.flush()) === false && /Sign in again/.test(txt('#status-text')) && Object.keys(T.cloud.state.dirty).length === 1, txt('#status-text'));
+    fake.tokenOk = true;
+    // a new device: nothing on it, sign in, everything comes back
+    wipe32();
+    T.start(T.LocalStore(), null); await tick(); await tick();
+    ok('a new device starts empty', Object.keys((await T.store().exportAll()).days).length === 0);
+    ok('signing in on a new device works', (await T.cloud.signIn('owner@example.com', 'right')) === true);
+    var new32 = await T.store().exportAll();
+    ok('the new device gets the orders, spending and menu back', !!new32.days[tk] && !!new32.days[tk].a1 && new32.days[tk].a2.voided === true && !!new32.days[tk].other && new32.expenses.e32.amount === 900 && !!new32.menu.c1, Object.keys(new32.days[tk] || {}));
+    // reopening the app while signed in keeps the session
+    T.start(T.LocalStore(), null); await tick(); await tick(); await tick();
+    ok('the sign-in is kept when the app is opened again', !!T.cloud.state.session && T.cloud.state.session.email === 'owner@example.com');
+    T.setView('export'); await tick(); await tick();
+    $('#cloud-out').click(); await tick();
+    ok('sign out stops the online backup and leaves the orders on the device', !localStorage.getItem('cn-till-cloud') && !!$('#cloud-email') && !!(await T.store().exportAll()).days[tk].a1 && /Saved on this device/.test(txt('#status-text')));
+    window.fetch = realFetch; delete window.__TILL_FIREBASE__; wipe32();
+    T.start(T.LocalStore(), null); await tick();
+
     // 26. a failed write to device storage is reported
     var realSet = Storage.prototype.setItem; Storage.prototype.setItem = function () { throw new Error('full'); };
     var full = T.LocalStore(), refused = false;

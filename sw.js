@@ -1,6 +1,6 @@
 /* Keeps the till working without internet after the first visit. Network first, cached copy as fallback. */
-const CACHE = 'cn-till-v14';
-const FILES = ['./', 'index.html', 'xlsx.full.min.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+const CACHE = 'cn-till-v15';
+const FILES = ['./', 'index.html', 'firebase-config.js', 'xlsx.full.min.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {

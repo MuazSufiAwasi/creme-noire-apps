@@ -4,12 +4,30 @@ Order entry for the Crème Noire stall. It records each order (cash or QR), show
 
 ## How it stores data
 
-Every order is saved **on the device only**, in the browser's own storage. Nothing is sent to a server.
+Every order is saved **on the device**, in the browser's own storage. Nothing is sent anywhere unless you turn on the online backup (next section).
 
 - Two iPads do not share orders with each other.
 - If the browser data is cleared or the iPad is lost, the orders are gone unless you have a backup.
 - A backup file is saved by itself once a day, when you save the cash count at closing in **Daily profit** (switch this off in **Export › Backup**). The button with the disk icon at the top right of every screen saves one at any time.
 - The file is only safe once it is off the iPad. Set **Settings › Apps › Safari › Downloads** to **iCloud Drive** so every backup goes there. **Export › Backup › Restore from a backup file** reads one back in.
+
+## Online backup (Firebase)
+
+With the online backup on, every order, spending entry and menu change is copied to your own Firebase project moments after it is saved. The iPad stays the working copy, so the till still works without internet and catches up when it is back.
+
+Set it up once:
+
+1. Go to https://console.firebase.google.com, sign in with a Google account and **create a project** (Analytics is not needed).
+2. **Build › Firestore Database › Create database**. Choose a location near you (for example `asia-southeast1`, Singapore) and start in **production mode**.
+3. In Firestore, open the **Rules** tab, replace everything with the contents of `firestore.rules` from this folder, and **Publish**.
+4. **Build › Authentication › Get started › Email/Password › Enable**. Then **Users › Add user** and enter the email and a strong password you will use in the till.
+5. **Project settings (gear icon) › General › Your apps › Web (`</>`)**, register an app, and copy `apiKey` and `projectId` into `firebase-config.js`. Commit and push.
+6. In the till, open **Export › Online backup** and sign in with the email and password from step 4.
+
+- The status at the top right reads **Backed up online** when everything is copied, and **Waiting to back up online** while changes are queued.
+- On a new or second device, open the same address and sign in with the same account. It reads back everything it does not have.
+- The values in `firebase-config.js` are not secret. The sign-in and the rules in step 3 are what protect the data, so never leave the database in test mode.
+- Two devices that sell on the same day are merged order by order, but the stock count is not shared live between them.
 
 ## Put it online with GitHub Pages
 

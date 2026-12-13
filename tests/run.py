@@ -44,7 +44,7 @@ print(e2e if "--verbose" in sys.argv else "\n".join(l for l in e2e.splitlines() 
 
 # 2. the built app: boots alone, loads the starter menu, saves an order, keeps it across a reload, exports, works offline
 site = work / "site"; site.mkdir()
-for n in ["index.html", "sw.js", "manifest.webmanifest", "xlsx.full.min.js", "icon-180.png", "icon-512.png"]:
+for n in ["index.html", "firebase-config.js", "sw.js", "manifest.webmanifest", "xlsx.full.min.js", "icon-180.png", "icon-512.png"]:
     shutil.copyfile(root / n, site / n)
 probe = """<script>
 (async function(){

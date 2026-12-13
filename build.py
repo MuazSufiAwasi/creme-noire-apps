@@ -11,7 +11,7 @@ lib = root / "xlsx.full.min.js"  # the Excel library, served beside index.html
 if not lib.exists():
     urllib.request.urlretrieve("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js", lib)
 
-VERSION = "14"  # raise this when you publish a change, so iPads pick up the new files
+VERSION = "15"  # raise this when you publish a change, so iPads pick up the new files
 
 
 def item(name, cat, price_sen, sort, active=True):
@@ -67,6 +67,7 @@ head = (
     '<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}'
     'body{margin:0;font:14px system-ui}img{max-width:100%}[hidden]{display:none!important}</style>'
     '<script>window.__TILL_STANDALONE__=true;window.__TILL_DEFAULT_MENU__=' + json.dumps(MENU, ensure_ascii=False) + ';window.__TILL_MENU_REV__=' + str(MENU_REV) + ';window.__TILL_MENU_PATCH__=' + json.dumps(MENU_PATCH) + ';</script>'
+    '<script src="firebase-config.js"></script>'
     '</head><body>'
 )
 (root / "index.html").write_text(head + page + "</body></html>", encoding="utf-8")
@@ -79,7 +80,7 @@ head = (
 
 (root / "sw.js").write_text("""/* Keeps the till working without internet after the first visit. Network first, cached copy as fallback. */
 const CACHE = 'cn-till-v%s';
-const FILES = ['./', 'index.html', 'xlsx.full.min.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+const FILES = ['./', 'index.html', 'firebase-config.js', 'xlsx.full.min.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
