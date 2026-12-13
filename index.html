@@ -154,7 +154,8 @@ tr.voided td:not(:last-child) { opacity: .5; text-decoration: line-through; }
 .stack { display: flex; flex-direction: column; gap: 16px; }
 .rowbtns { display: flex; gap: 8px; flex-wrap: wrap; }
 .item.out { opacity: .55; }
-.stockin { width: 96px; text-align: right; }
+.stockin { width: 96px; text-align: center; }
+.stockin::placeholder { text-align: center; }
 .item .left { font-size: 13px; font-weight: 700; color: var(--muted); }
 .item .so { font-weight: 700; letter-spacing: 1px; text-transform: uppercase; font-size: 14px; color: var(--bad); }
 .banner .btn { margin-left: 12px; border-color: currentColor; color: inherit; }
@@ -841,13 +842,13 @@ function renderMenu(force) {
     h('div', { class: 'hint', text: 'Stock: type how many of each item you have and tap Submit at the bottom. Every saved order takes its quantities off, and at 0 the item shows as sold out in Sell until you add stock. Leave it empty (“-”) for items you do not count.' }),
     state.stockErr ? h('div', { class: 'err', id: 'stock-err', role: 'alert', text: state.stockErr }) : null,
     h('div', { class: 'scroll' }, h('table', { id: 'menu-table' },
-    h('thead', null, h('tr', null, h('th', { text: 'Item' }), h('th', { text: 'Group' }), h('th', { class: 'r', text: 'Price' }), h('th', { class: 'r', text: 'Cost' }), h('th', { class: 'r', text: 'Profit each' }), h('th', { class: 'r', text: 'Stock' }), h('th', { text: '' }))),
+    h('thead', null, h('tr', null, h('th', { text: 'Item' }), h('th', { text: 'Group' }), h('th', { class: 'r', text: 'Price' }), h('th', { class: 'r', text: 'Cost' }), h('th', { class: 'r', text: 'Profit each' }), h('th', { style: 'text-align:center', text: 'Stock' }), h('th', { text: '' }))),
     h('tbody', null, items.map(function (it) {
       var off = it.active === false, p = it.cost == null ? null : it.price - it.cost, left = stockLeft(it), sf = state.stockForm;
       return h('tr', { 'data-menu': it.id }, h('td', null, h('span', { text: it.name, style: off ? 'opacity:.5' : '' }), off ? h('span', { class: 'pill void', style: 'margin-left:8px', text: 'Hidden' }) : left === 0 ? h('span', { class: 'pill void', style: 'margin-left:8px', text: 'Sold out' }) : null),
         h('td', { text: it.cat || 'Other' }), h('td', { class: 'r num', text: fmt(it.price | 0) }), h('td', { class: 'r num', text: it.cost == null ? 'Not set' : fmt(it.cost) }),
         h('td', { class: 'r num ' + (p == null ? '' : p < 0 ? 'neg' : 'pos'), text: p == null ? '—' : fmt(p) }),
-        h('td', { class: 'r' }, off ? h('span', { class: 'hint', text: '-' }) : h('input', { id: 'stock-' + it.id, class: 'stockin', type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: '4', placeholder: '-', 'aria-label': 'Stock on hand for ' + it.name + ', empty means not counted', value: it.id in sf ? sf[it.id] : (left == null ? '' : String(left)), oninput: function (e) { sf[it.id] = e.target.value; } })),
+        h('td', { style: 'text-align:center' }, off ? h('span', { class: 'hint', text: '-' }) : h('input', { id: 'stock-' + it.id, class: 'stockin', type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: '4', placeholder: '-', 'aria-label': 'Stock on hand for ' + it.name + ', empty means not counted', value: it.id in sf ? sf[it.id] : (left == null ? '' : String(left)), oninput: function (e) { sf[it.id] = e.target.value; } })),
         h('td', { class: 'r' }, h('div', { class: 'rowbtns', style: 'justify-content:flex-end' },
           h('button', { class: 'btn small', type: 'button', text: 'Edit', onclick: function () { state.editing = { id: it.id, name: it.name, cat: it.cat || '', price: (it.price / 100).toFixed(2), cost: it.cost == null ? '' : (it.cost / 100).toFixed(2), active: it.active !== false }; state.formErr = ''; renderMenu(true); var n = $('#f-name'); if (n) n.focus(); } }),
           h('button', { class: 'btn small', type: 'button', text: off ? 'Show' : 'Hide', onclick: function () { store.saveMenuItem(it.id, { active: off }).then(null, function () { toast('Change not saved. Check the internet connection.', { error: true }); }); } }))));
