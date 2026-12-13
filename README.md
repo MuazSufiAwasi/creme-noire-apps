@@ -35,7 +35,7 @@ Always use the same home-screen icon. Safari and the home-screen app keep separa
   - **Enter an order from an earlier day**: for sales written on paper while the iPad was not in use.
 - **Daily profit**: sales, cost, profit and order count for a day, split by cash and QR. Cancelling an order asks for a reason. The **Cash drawer check** compares the cash you count at closing with the float plus the day's cash sales.
 - **Dashboard**: for the last 7 days, 30 days, this month or any From and To dates you choose: sales by group (pie chart), sales each day, best sellers, busiest hours, average order, and money spent vs sales with the gain or loss. Log what you spend at the bottom of this screen and give it a type; one-off equipment is also shown separately so it does not hide how day-to-day trading is going.
-- **Stock**: type how many of each item you have and tap Save (top right). Every saved order takes its quantities off, Sell shows how many are left, and at 0 the item shows as sold out until you add stock. Cancelling an order from today gives its stock back. Items left empty are not counted.
+- **Stock**: type how many of each item you have and tap Submit (bottom right). Every saved order takes its quantities off, Sell shows how many are left, and at 0 the item shows as sold out until you add stock. Cancelling an order from today gives its stock back. Items left empty are not counted and show “-”.
 - **Menu**: add, edit or hide items. Each has a selling price and a cost to make. Profit is sales minus cost, so set the costs.
 - **Export**: Excel file for any date range (Daily summary, Orders, Items sold, By item, Spending), plus backup and restore. A reminder appears on every screen when the last backup is more than 3 days old.
 

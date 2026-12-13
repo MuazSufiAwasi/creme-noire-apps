@@ -589,14 +589,13 @@ function saveStock() {
   if (!jobs.length) { state.stockForm = {}; toast('Nothing to save. The stock is already as shown.'); renderStock(); return Promise.resolve(true); }
   state.stockBusy = true; renderStock();
   return saveItemsInTurn(jobs).then(function (n) { state.stockBusy = false; state.stockForm = {}; toast('Stock saved for ' + n + ' item' + (n === 1 ? '' : 's') + '.'); renderStock(); return true; },
-    function () { state.stockBusy = false; state.stockErr = 'Not saved. Check the internet connection and tap Save again.'; renderStock(); return false; });
+    function () { state.stockBusy = false; state.stockErr = 'Not saved. Check the internet connection and tap Submit again.'; renderStock(); return false; });
 }
 function renderStock() {
   var root = $('#view-stock'); root.textContent = '';
   var items = activeItems(state.menu), f = state.stockForm;
-  root.appendChild(h('div', { class: 'dayhead', style: 'justify-content:space-between' }, h('h2', { text: 'Stock' }),
-    h('button', { class: 'btn primary', type: 'button', id: 'stock-save', 'aria-label': 'Save stock', title: 'Save stock', disabled: state.stockBusy || !items.length, style: 'display:inline-flex; align-items:center; gap:8px', onclick: saveStock }, icon('save'), h('span', { text: state.stockBusy ? 'Saving…' : 'Save' }))));
-  root.appendChild(h('div', { class: 'hint', style: 'margin:0 0 12px', text: 'Type how many of each item you have and tap Save. Every saved order takes its quantities off. At 0 the item shows as sold out in Sell until you add stock. Leave an item empty if you do not want it counted.' }));
+  root.appendChild(h('div', { class: 'dayhead' }, h('h2', { text: 'Stock' })));
+  root.appendChild(h('div', { class: 'hint', style: 'margin:0 0 12px', text: 'Type how many of each item you have and tap Submit at the bottom. Every saved order takes its quantities off. At 0 the item shows as sold out in Sell until you add stock. Leave an item empty if you do not want it counted; it then shows “-”.' }));
   if (state.stockErr) root.appendChild(h('div', { class: 'err', id: 'stock-err', role: 'alert', text: state.stockErr }));
   if (!state.menuLoaded) { root.appendChild(h('div', { class: 'empty', text: 'Loading the menu…' })); return; }
   if (!items.length) { root.appendChild(h('div', { class: 'empty', text: 'No items on the menu yet. Add them in Menu first.' })); return; }
@@ -605,10 +604,11 @@ function renderStock() {
     h('tbody', null, items.map(function (it) {
       var left = stockLeft(it), val = it.id in f ? f[it.id] : (left == null ? '' : String(left));
       return h('tr', { 'data-stock': it.id }, h('td', null, h('label', { for: 'stock-' + it.id, text: it.name })), h('td', { text: it.cat || 'Other' }),
-        h('td', null, left == null ? h('span', { class: 'hint', text: 'Not counted' }) : left === 0 ? h('span', { class: 'pill void', text: 'Sold out' }) : h('span', { class: 'pill', text: left + ' left' })),
-        h('td', { class: 'r' }, h('input', { id: 'stock-' + it.id, type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: '4', placeholder: 'Not counted', style: 'width:140px; text-align:right', value: val, oninput: function (e) { f[it.id] = e.target.value; } })));
+        h('td', null, left == null ? h('span', { class: 'hint', title: 'Not counted', text: '-' }) : left === 0 ? h('span', { class: 'pill void', text: 'Sold out' }) : h('span', { class: 'pill', text: left + ' left' })),
+        h('td', { class: 'r' }, h('input', { id: 'stock-' + it.id, type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: '4', placeholder: '-', 'aria-label': 'Stock on hand for ' + it.name + ', empty means not counted', style: 'width:140px; text-align:right', value: val, oninput: function (e) { f[it.id] = e.target.value; } })));
     })))),
-    h('button', { type: 'submit', hidden: true, text: 'Save' })));
+    h('div', { class: 'rowbtns', style: 'justify-content:flex-end; margin-top:16px' },
+      h('button', { class: 'btn primary', type: 'submit', id: 'stock-save', disabled: state.stockBusy, style: 'min-width:160px', text: state.stockBusy ? 'Saving…' : 'Submit' }))));
 }
 /* Menu updates published with the app. Each one is applied once per device, and never over a price or name changed by hand. */
 function menuRev() { try { return parseInt(localStorage.getItem('cn-till-menu-rev'), 10) || 0; } catch (e) { return 0; } }

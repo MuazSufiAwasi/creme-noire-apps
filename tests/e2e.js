@@ -404,11 +404,13 @@
     await s28.saveMenuItem('r1', { name: 'Stock Roll', cat: 'Rolls', price: 1000, cost: 400, active: true, sort: 1 });
     await s28.saveMenuItem('r2', { name: 'Free Tea', cat: 'Drinks', price: 300, cost: 100, active: true, sort: 2 });
     T.start(s28, null); T.state.orderDay = null; T.state.cart = {}; T.state.extras = []; T.setView('stock'); await tick();
-    ok('stock tab lists the items with a save icon button', $$('#stock-table tbody tr').length === 2 && !!$('#stock-save svg') && $('#stock-save').getAttribute('aria-label') === 'Save stock');
+    var sb28 = $('#stock-save'), tb28 = $('#stock-table');
+    ok('stock tab lists the items with a Submit button below the table', $$('#stock-table tbody tr').length === 2 && sb28.textContent === 'Submit' && !!(tb28.compareDocumentPosition(sb28) & Node.DOCUMENT_POSITION_FOLLOWING) && $$('#view-stock button').length === 1);
+    ok('an item that is not counted shows a dash', $('#stock-r1').placeholder === '-' && !/Not counted/.test(txt('#stock-table')));
     type('#stock-r1', 'abc'); $('#stock-save').click(); await tick();
     ok('stock that is not a whole number is refused and kept on screen', !!$('#stock-err') && $('#stock-r1').value === 'abc');
     type('#stock-r1', '3'); $('#stock-save').click(); await tick(); await tick(); await tick();
-    ok('stock saved and shown', T.state.menu.r1.stock === 3 && /3 left/.test(txt('#stock-table')) && /Not counted/.test(txt('#stock-table')) && !$('#stock-err'), txt('#stock-table'));
+    ok('stock saved and shown', T.state.menu.r1.stock === 3 && /3 left/.test(txt('#stock-table')) && $('[data-stock="r2"]').children[2].textContent === '-' && !$('#stock-err'), txt('#stock-table'));
     T.setView('sell'); await tick();
     ok('sell shows how many are left', /3 left/.test(itemBtn('Stock Roll').textContent) && !/left/.test(itemBtn('Free Tea').textContent));
     itemBtn('Stock Roll').click(); itemBtn('Stock Roll').click(); itemBtn('Stock Roll').click(); itemBtn('Stock Roll').click();
