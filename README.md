@@ -8,7 +8,8 @@ Every order is saved **on the device only**, in the browser's own storage. Nothi
 
 - Two iPads do not share orders with each other.
 - If the browser data is cleared or the iPad is lost, the orders are gone unless you have a backup.
-- Open **Export › Backup › Download backup file** often and keep the file somewhere else (iCloud Drive, email). **Restore from a backup file** reads it back in.
+- A backup file is saved by itself once a day, when you save the cash count at closing in **Daily profit** (switch this off in **Export › Backup**). The button with the disk icon at the top right of every screen saves one at any time.
+- The file is only safe once it is off the iPad. Set **Settings › Apps › Safari › Downloads** to **iCloud Drive** so every backup goes there. **Export › Backup › Restore from a backup file** reads one back in.
 
 ## Put it online with GitHub Pages
 

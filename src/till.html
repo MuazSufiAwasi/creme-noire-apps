@@ -46,6 +46,8 @@ button { cursor: pointer; }
   color: var(--bar-fg); font-weight: 700; letter-spacing: 1px; text-transform: uppercase; font-size: 14px; }
 .tab[aria-selected="true"] { background: var(--bar-fg); color: var(--bar-bg); }
 .tab:focus-visible { outline-color: var(--bar-fg); }
+.barbtn { width: 48px; height: 48px; flex-shrink: 0; border-radius: 12px; border: 2px solid var(--bar-fg); background: transparent; color: var(--bar-fg); display: flex; align-items: center; justify-content: center; padding: 0; }
+.barbtn:focus-visible { outline-color: var(--bar-fg); }
 .status { margin-left: auto; font-size: 13px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; display: flex; align-items: center; gap: 8px; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; opacity: .5; }
 .status[data-mode="cloud"] .dot { opacity: 1; }
@@ -179,6 +181,7 @@ tr.voided td:not(:last-child) { opacity: .5; text-decoration: line-through; }
       <button class="tab" role="tab" id="tab-export" data-view="export" aria-selected="false">Export</button>
     </nav>
     <div class="status" id="status" data-mode="connecting"><span class="dot"></span><span id="status-text">Connecting</span></div>
+    <button class="barbtn" type="button" id="bar-backup" aria-label="Save a backup file now" title="Save a backup file now" hidden></button>
   </div></header>
   <main id="main">
     <div class="banner" id="local-banner" hidden>Not connected to the shared record. Orders are being saved on this device only. Download a backup from Export.</div>
@@ -357,7 +360,15 @@ function DbStore(db) {
 var today = dayKey(new Date()); /* the day the till believes it is; rollDay() moves it on after midnight */
 var EXP_CATS = ['Ingredients', 'Packaging', 'Gas & utilities', 'Rent & fees', 'Equipment (one-off)', 'Other'], EQUIP = 'Equipment (one-off)';
 var VOID_REASONS = ['Keyed in by mistake', 'Customer changed mind', 'Refund given', 'Other'];
-var BACKUP_KEY = 'cn-till-backup-at', BACKUP_DAYS = 3;
+var BACKUP_KEY = 'cn-till-backup-at', BACKUP_DAYS = 3, AUTO_KEY = 'cn-till-auto-backup';
+/* Automatic backup: a backup file is saved by itself when the cash count is saved at closing, once a day. On unless switched off in Export. */
+function autoBackupOn() { try { return localStorage.getItem(AUTO_KEY) !== 'off'; } catch (e) { return true; } }
+function setAutoBackup(on) { try { localStorage.setItem(AUTO_KEY, on ? 'on' : 'off'); } catch (e) {} }
+function autoBackup() {
+  var lb = lastBackup();
+  if (!store || !store.exportAll || !autoBackupOn() || (lb && dayKey(new Date(lb)) === dayKey(new Date()))) return Promise.resolve(false);
+  return downloadBackup();
+}
 var state = { view: 'sell', menu: {}, menuLoaded: false, cat: 'All', cart: {}, pay: null, tendered: null, tenderText: '', tenderBad: false, orderId: newId(), saving: false,
   extras: [], extraOpen: false, extraForm: { name: '', amount: '' }, extraErr: '', soldMode: false, orderDay: null, backOpen: false, anyOrders: false,
   day: today, dayOrders: {}, dayLoaded: false, voidAsk: null, cf: { day: null, float: '', counted: '' }, cfErr: '',
@@ -538,7 +549,7 @@ function saveCount() {
   if (isNaN(fl)) { state.cfErr = 'Enter the float in RM, for example 50, or leave it empty.'; renderDay(); return Promise.resolve(false); }
   if (counted == null || isNaN(counted)) { state.cfErr = 'Enter the cash you counted in RM, for example 182.50.'; renderDay(); return Promise.resolve(false); }
   state.cfErr = '';
-  return store.putOrder(k, '_count', { kind: 'count', ts: Date.now(), float: fl || 0, counted: counted }).then(function () { toast('Cash count saved.'); if (state.view === 'day') renderDay(); return true; },
+  return store.putOrder(k, '_count', { kind: 'count', ts: Date.now(), float: fl || 0, counted: counted }).then(function () { toast('Cash count saved.'); if (state.view === 'day') renderDay(); if (k === dayKey(new Date())) autoBackup(); return true; },
     function () { state.cfErr = 'Not saved. Check the internet connection and tap Save count again.'; renderDay(); return false; });
 }
 function watchDay() {
@@ -664,6 +675,8 @@ function downloadBackup() {
 }
 /* Reminder shown on every screen when this device holds orders and no backup was made in the last few days. */
 function renderBackupBanner() {
+  var bb = $('#bar-backup');
+  if (bb) { bb.hidden = !(store && store.exportAll); if (!bb.firstChild) { bb.appendChild(icon('save')); bb.addEventListener('click', function () { downloadBackup(); }); } }
   var el = $('#backup-banner'); if (!el) return;
   var lb = lastBackup(), need = !!(store && store.exportAll && state.anyOrders && (!lb || Date.now() - lb > BACKUP_DAYS * 86400000));
   el.hidden = !need; el.textContent = '';
@@ -882,7 +895,11 @@ function renderExport() {
       var f = e.target.files && e.target.files[0]; if (!f) return;
       var rd = new FileReader(); rd.onload = function () { restoreBackup(String(rd.result)); }; rd.onerror = function () { toast('The file could not be read.', { error: true }); }; rd.readAsText(f);
     } }),
-    h('div', { class: 'hint', text: 'Restoring adds the orders and menu from the file to what is already here. Nothing is deleted.' })));
+    h('div', { class: 'hint', text: 'Restoring adds the orders and menu from the file to what is already here. Nothing is deleted.' }),
+    h('label', { for: 'auto-backup', style: 'display:flex; align-items:center; gap:12px; min-height:44px; font-weight:700' },
+      h('input', { type: 'checkbox', id: 'auto-backup', checked: autoBackupOn(), style: 'width:24px; height:24px; flex-shrink:0', onchange: function (e) { setAutoBackup(e.target.checked); toast(e.target.checked ? 'Automatic backup is on.' : 'Automatic backup is off.'); } }),
+      h('span', { text: 'Save a backup file by itself when I save the cash count at closing' })),
+    h('div', { class: 'hint', text: 'The iPad may ask you to confirm the download. The button with the disk icon at the top right of every screen saves a backup at any time.' })));
   root.appendChild(wrap);
 }
 /* ---------- dashboard ---------- */
@@ -1102,7 +1119,7 @@ render();
 document.addEventListener('visibilitychange', function () { if (!document.hidden) rollDay(); });
 window.addEventListener('focus', rollDay);
 setInterval(rollDay, 60000);
-window.__till = { rollDay: rollDay, setToday: function (k) { today = k; }, renderBackupBanner: renderBackupBanner, addExtra: addExtra, saveCount: saveCount, saveStock: saveStock, loadDash: loadDash, addExpense: addExpense, dashStats: dashStats, state: state, start: start, LocalStore: LocalStore, IdbStore: IdbStore, DbStore: DbStore, downloadBackup: downloadBackup, restoreBackup: restoreBackup, buildWorkbook: buildWorkbook, summarize: summarize, toSen: toSen, fmt: fmt, setView: setView, saveOrder: saveOrder, saveMenuForm: saveMenuForm, exportExcel: exportExcel, loadExport: loadExport, setVoid: setVoid, dayKey: dayKey };
+window.__till = { rollDay: rollDay, setToday: function (k) { today = k; }, renderBackupBanner: renderBackupBanner, addExtra: addExtra, saveCount: saveCount, saveStock: saveStock, autoBackup: autoBackup, loadDash: loadDash, addExpense: addExpense, dashStats: dashStats, state: state, start: start, LocalStore: LocalStore, IdbStore: IdbStore, DbStore: DbStore, downloadBackup: downloadBackup, restoreBackup: restoreBackup, buildWorkbook: buildWorkbook, summarize: summarize, toSen: toSen, fmt: fmt, setView: setView, saveOrder: saveOrder, saveMenuForm: saveMenuForm, exportExcel: exportExcel, loadExport: loadExport, setVoid: setVoid, dayKey: dayKey };
 if (!window.__TILL_TEST__) {
   var use = window.claude && typeof window.claude.use === 'function' ? window.claude.use.bind(window.claude) : null;
   if (!use) localBoot();

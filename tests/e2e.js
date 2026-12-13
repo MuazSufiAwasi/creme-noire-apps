@@ -445,6 +445,25 @@
     var m29 = (await idb29.exportAll()).menu;
     ok('three menu saves started together are all kept', !!m29.z1 && !!m29.z2 && !!m29.z3, Object.keys(m29));
 
+    // 30. backup: button on every screen, and a backup by itself when the cash count is saved
+    try { localStorage.removeItem('cn-till-backup-at'); localStorage.removeItem('cn-till-auto-backup'); } catch (e) {}
+    T.renderBackupBanner();
+    ok('backup button with a disk icon is in the top bar', !!$('#bar-backup svg') && $('#bar-backup').hidden === false && $('#bar-backup').getAttribute('aria-label') === 'Save a backup file now');
+    $('#bar-backup').click();
+    for (var w30 = 0; w30 < 20 && !localStorage.getItem('cn-till-backup-at'); w30++) await tick();
+    ok('top bar button makes a backup', !!localStorage.getItem('cn-till-backup-at'));
+    ok('no second automatic backup on the same day', (await T.autoBackup()) === false);
+    localStorage.setItem('cn-till-backup-at', String(Date.now() - 2 * 86400000));
+    T.state.day = tk; T.state.cf = { day: tk, float: '', counted: '10' }; await T.saveCount();
+    for (w30 = 0; w30 < 20 && Date.now() - Number(localStorage.getItem('cn-till-backup-at')) > 60000; w30++) await tick();
+    ok('saving the cash count makes a backup by itself', Date.now() - Number(localStorage.getItem('cn-till-backup-at')) < 60000);
+    T.setView('export'); await tick(); await tick();
+    ok('automatic backup is on by default and can be switched off', $('#auto-backup').checked === true);
+    $('#auto-backup').click(); await tick();
+    localStorage.setItem('cn-till-backup-at', String(Date.now() - 2 * 86400000));
+    ok('switched off: no automatic backup', localStorage.getItem('cn-till-auto-backup') === 'off' && (await T.autoBackup()) === false);
+    try { localStorage.removeItem('cn-till-auto-backup'); localStorage.removeItem('cn-till-backup-at'); } catch (e) {}
+
     // 26. a failed write to device storage is reported
     var realSet = Storage.prototype.setItem; Storage.prototype.setItem = function () { throw new Error('full'); };
     var full = T.LocalStore(), refused = false;
