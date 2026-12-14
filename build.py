@@ -11,7 +11,7 @@ lib = root / "xlsx.full.min.js"  # the Excel library, served beside index.html
 if not lib.exists():
     urllib.request.urlretrieve("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js", lib)
 
-VERSION = "15"  # raise this when you publish a change, so iPads pick up the new files
+VERSION = "16"  # raise this when you publish a change, so iPads pick up the new files
 
 
 def item(name, cat, price_sen, sort, active=True):
